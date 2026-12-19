@@ -225,3 +225,7 @@ details summary{cursor:pointer;color:var(--blue);font-weight:600;padding:10px 0;
 .pill{display:inline-flex;align-items:center;flex:none;font-size:12px;font-weight:600;line-height:1;padding:4px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);white-space:nowrap}
 .bill .bt{display:flex;align-items:center;gap:6px;min-width:0}
 .bill .bt>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Prosent av inntekten i fargeforklaringen */
+.legend .pct{color:var(--ink2);font-size:.9em;margin-left:4px;font-variant-numeric:tabular-nums}
+.kpi small{font-size:12.5px}
