@@ -1791,8 +1791,8 @@ document.addEventListener('click', e => {
     S = normalize({ deleted: S.deleted, settings: { syncUrl, syncToken, autoSync, lastBackup, people: [{ id: 'a', name: 'Voksen 1', role: 'adult' }, { id: 'b', name: 'Voksen 2', role: 'adult' }] } }); save(); render();
     toast('Eksempeldata fjernet', () => { S = normalize(JSON.parse(old)); save(); render(); });
   }
-  else if (a === 'wipe') confirmSheet('Slette alle data?', 'Inntekter, utgifter, lån og innbetalinger i denne nettleseren slettes. Er Google Sheets koblet til, blir også regnearket tømt ved neste lagring.', 'Slett alt', () => {
-    COLLS.forEach(k => S[k] = []); S.sample = false; save(); render(); toast('Alle data er slettet'); });
+  else if (a === 'wipe') confirmSheet('Slette alle data?', 'Inntekter, utgifter, lån, sparing, kontoer og budsjett i denne nettleseren slettes. Personene beholdes. Er Google Sheets koblet til, blir også regnearket tømt ved neste lagring.', 'Slett alt', () => {
+    COLLS.forEach(k => S[k] = []); S.settings.budgets = {}; S.settings.giftSplit = {}; S.settings.accounts = [{ id: 'f', name: 'Felleskonto', start: 0, startDate: '', checks: [] }]; S.sample = false; save(); render(); toast('Alle data er slettet'); });
   else if (a === 'addPerson') { const role = d.role, cnt = people().filter(p => p.role === role).length + 1; const id = uid(); S.settings.people.push({ id, name: (role === 'adult' ? 'Voksen ' : 'Barn ') + cnt, role }); save(); render(); setTimeout(() => { const el = document.getElementById('pn_' + id); el?.focus(); el?.select(); }, 30); }
   else if (a === 'acctStart') openAcctSheet(d.id, 'start');
   else if (a === 'acctMove') openForm('transfer', null, { owner: d.id, to: accts().find(x => x.id !== d.id).id, name: '' });
