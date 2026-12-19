@@ -88,6 +88,10 @@ function calc(mk, scope) {
   S.loans.forEach(l => { if (isLent(l)) return; const ps = S.payments.filter(p => p.loanId === l.id && p.date.startsWith(mk)); const v = (ps.length ? ps.reduce((s,p) => s + p.amount, 0) : loanMonthly(l)) * part(l.owner, scope, mk); r.loan += v; addCat('Lån', v); });
   S.expenses.forEach(e => { if (e.date.startsWith(mk)) { const v = e.amount * part(e.owner, scope, mk); r.vari += v; addCat(e.category, v); } });
   r.save = 0; S.savings.forEach(sv => r.save += saveMonth(sv, mk) * part(sv.owner, scope, mk));
+  // Felleskassen får pengene sine fra de voksne: overføringer til felleskontoer og felles regninger, lån og sparing
+  // en voksen har betalt selv. Uten dette ser felles ut som et stort underskudd.
+  r.own = r.inc; r.tin = 0;
+  if (scope === 'f') { const c = contrib([mk]); r.tin = adults().reduce((s,p) => s + c[p.id].sum, 0); r.inc += r.tin; }
   r.out = r.fix + r.loan + r.vari; r.left = r.inc - r.out - r.save;
   return r;
 }
