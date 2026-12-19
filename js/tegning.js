@@ -1,5 +1,6 @@
 /* ---------- Tegning ---------- */
 function render() {
+  if (fillRecurring()) save();
   shareMemo = {};
   if (ui.scope !== 'all' && ui.scope !== 'f' && !isAdult(ui.scope)) ui.scope = 'all';
   renderNav();
