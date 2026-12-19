@@ -1,6 +1,24 @@
 /* ---------- Tilstand for visning ---------- */
 const ui = { open: {}, tab: 'oversikt', rper: 6, rcat: '', bper: 'm', scope: 'all', month: curMonth(), year: Number(curMonth().slice(0,4)), cat: '', q: '', last: { budsjett: 'kategorier', formue: 'lan' }, imp: null, sync: { state: '', msg: '' } };
-try { const t = sessionStorage.getItem('fo.tab'); if (TABS.some(x => x[0] === t) && t !== 'import') ui.tab = t; } catch {}
+const isTab = t => TABS.some(x => x[0] === t);
+const tabFromHash = () => { const t = decodeURIComponent(location.hash.slice(1)); return isTab(t) ? t : ''; };
+{ let t = tabFromHash(); if (!t) try { t = sessionStorage.getItem('fo.tab'); } catch {} if (isTab(t) && t !== 'import') ui.tab = t; }
+
+/* ---------- Historikk ---------- */
+// Hver fane og hvert åpne ark får en egen oppføring i nettleserhistorikken,
+// så tilbake-knappen går ett steg tilbake i appen i stedet for å lukke siden.
+// history.back() er asynkron: det som skal legges i historikken mens en back() venter, settes i kø til popstate kommer.
+const tabUrl = t => t === 'oversikt' ? location.pathname + location.search : '#' + encodeURIComponent(t);
+let histPending = 0, histQueue = [];
+function histBack() { histPending++; history.back(); }
+function histDo(fn) { if (histPending) histQueue.push(fn); else fn(); }
+function goTab(t, push = true) {
+  if (SUBS[GROUP[t]]) ui.last[GROUP[t]] = t;
+  if (t !== 'rapport') ui.rcat = '';
+  ui.tab = t; ui.cat = ''; try { sessionStorage.setItem('fo.tab', t); } catch {}
+  render(); window.scrollTo(0,0);
+  if (push) histDo(() => { if (history.state?.tab !== t || history.state.sheet) history.pushState({ tab: t }, '', tabUrl(t)); });
+}
 
 /* ---------- Navigasjon ---------- */
 function renderNav() {

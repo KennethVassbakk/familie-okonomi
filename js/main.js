@@ -4,10 +4,7 @@ document.addEventListener('click', e => {
   const d = t.dataset;
   if (d.nav || d.tab) {
     if ($('#scrim')) closeSheet();
-    const t = d.nav ? (SUBS[d.nav] ? ui.last[d.nav] : d.nav) : d.tab;
-    if (SUBS[GROUP[t]]) ui.last[GROUP[t]] = t;
-    if (t !== 'rapport') ui.rcat = '';
-    ui.tab = t; ui.cat = ''; try { sessionStorage.setItem('fo.tab', ui.tab); } catch {} render(); window.scrollTo(0,0); return; }
+    goTab(d.nav ? (SUBS[d.nav] ? ui.last[d.nav] : d.nav) : d.tab); return; }
   if (d.more) { ui.open[d.more] = !ui.open[d.more]; render(); return; }
   if (d.budget) { openBudget(d.budget); return; }
   if (d.rper) { ui.rper = Number(d.rper); render(); return; }
@@ -51,7 +48,7 @@ document.addEventListener('click', e => {
     const I_ = ui.imp, on = I_.txs.filter(t => t.on); if (!on.length) return;
     const owner = I_.owner, added = on.map(t => ({ id: uid(), name: t.name, amount: t.amount, date: t.date, category: t.cat, owner: isAcct(owner) ? 'f' : owner, payer: isAcct(owner) ? owner : 'f', kid: '', ref: t.ref }));
     on.forEach(t => { if (t.cat !== t.guess) S.settings.rules[ruleKey(t.raw)] = t.cat; });
-    S.expenses.push(...added); S.sample = false; save(); ui.imp = null; ui.tab = 'forbruk'; ui.month = added.map(x => x.date).sort().pop().slice(0,7); render();
+    S.expenses.push(...added); S.sample = false; save(); ui.imp = null; ui.month = added.map(x => x.date).sort().pop().slice(0,7); goTab('forbruk');
     toast(`${added.length} kjøp importert`, () => { const ids = new Set(added.map(x => x.id)); S.expenses = S.expenses.filter(e => !ids.has(e.id)); save(); render(); });
   }
   else if (a === 'confirmYes') { const fn = sheetState?.confirm; closeSheet(); fn && fn(); }
@@ -182,6 +179,18 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') tryClose(); });
 window.addEventListener('storage', e => { if (e.key === KEY) { S = load() || S; render(); } });
 
+window.addEventListener('popstate', e => {
+  if (histPending) { if (!--histPending) histQueue.splice(0).forEach(f => f()); return; }
+  const st = e.state || {}, scrim = $('#scrim');
+  if (scrim && !scrim.dataset.closing && !st.sheet) {
+    // Tilbake mens et ark er åpent lukker arket. Er noe endret, blir arket stående og spør først.
+    if (sheetDirty) { history.pushState({ ...st, sheet: true }, ''); tryClose(); return; }
+    closeSheet(true);
+  }
+  const t = isTab(st.tab) ? st.tab : tabFromHash() || 'oversikt';
+  if (t !== ui.tab) goTab(t, false);
+});
+history.replaceState({ tab: ui.tab }, '', tabUrl(ui.tab));
 render();
 if (S.settings.syncUrl) pull(false);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.settings.syncUrl && !$('#scrim')) pull(false); });

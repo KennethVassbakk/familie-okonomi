@@ -27,6 +27,7 @@ let sheetState = null;
 
 function openSheet(html) {
   const root = $('#sheetroot');
+  histDo(() => { if (!history.state?.sheet) history.pushState({ ...history.state, sheet: true }, ''); });
   root.innerHTML = `<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
   requestAnimationFrame(() => $('#scrim')?.classList.add('show'));
   sheetDirty = false;
@@ -47,7 +48,10 @@ function tryClose() {
   sh.insertAdjacentHTML('afterbegin', '<div class="discard" role="alert"><span>Forkaste endringene?</span><div><button class="link" data-act="discardNo">Fortsett</button><button class="link" data-act="discardYes" style="color:var(--red)">Forkast</button></div></div>');
   sh.scrollTo({ top: 0, behavior: 'smooth' });
 }
-function closeSheet() { const s = $('#scrim'); if (!s) return; s.classList.remove('show'); setTimeout(() => { $('#sheetroot').innerHTML = ''; sheetState = null; }, 200); }
+function closeSheet(fromHistory) {
+  const s = $('#scrim'); if (!s || s.dataset.closing) return; s.dataset.closing = 1;
+  if (!fromHistory && history.state?.sheet) histBack();
+  s.classList.remove('show'); setTimeout(() => { $('#sheetroot').innerHTML = ''; sheetState = null; }, 200); }
 
 function openForm(type, id, pre) {
   if (type === 'payment' && !S.loans.length) { toast('Legg inn et lån først'); return; }
