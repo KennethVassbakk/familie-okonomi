@@ -5,6 +5,7 @@ const periodText = it => { const f = it.start ? monthLabel(it.start.slice(0,7)).
 const remaining = l => Math.max(0, l.balance - S.payments.filter(p => p.loanId === l.id).reduce((s,p) => s + Math.max(0, p.amount - p.interest), 0));
 const sgn = t => t.dir === 'out' ? -t.amount : t.amount;
 const savBal = sv => sv.balance + S.savingtx.filter(t => t.savingId === sv.id).reduce((s,t) => s + sgn(t), 0);
+const savFrom = sv => sv.payFrom || (isAdult(sv.owner) ? sv.owner : 'f');  // hvor den faste sparingen trekkes fra
 const saveMonth = (sv, mk) => { const ts = S.savingtx.filter(t => t.savingId === sv.id && t.payer !== 'x' && t.date.startsWith(mk)); return ts.length ? ts.reduce((s,t) => s + sgn(t), 0) : sv.monthly; };
 function savePace(sv) {
   const since = addMonth(curMonth(), -6), ts = S.savingtx.filter(t => t.savingId === sv.id && t.date.slice(0,7) >= since);  // gaver teller med i tempoet mot målet

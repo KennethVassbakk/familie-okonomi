@@ -120,8 +120,8 @@ document.addEventListener('click', e => {
     const mk = ui.month, date = mk === curMonth() ? today() : mk + '-25';
     const todo = filt(S.savings).filter(sv => sv.monthly > 0 && !S.savingtx.some(t => t.savingId === sv.id && t.date.startsWith(mk)));
     if (!todo.length) { toast('Månedens sparing er allerede registrert'); return; }
-    confirmSheet('Registrere sparing?', `Legger inn ${todo.length} innskudd for ${monthName(mk)} med planlagt beløp. Du kan endre hvert enkelt etterpå.`, 'Registrer', () => {
-      const added = todo.map(sv => ({ id: uid(), savingId: sv.id, dir: 'in', payer: isAdult(sv.owner) ? sv.owner : 'f', amount: sv.monthly, date, name: '' }));
+    confirmSheet('Registrere sparing?', `Legger inn ${todo.length} innskudd for ${monthName(mk)} med planlagt beløp, trukket fra kontoen som er valgt på hver sparing. Du kan endre hvert enkelt etterpå.`, 'Registrer', () => {
+      const added = todo.map(sv => ({ id: uid(), savingId: sv.id, dir: 'in', payer: savFrom(sv), amount: sv.monthly, date, name: '' }));
       S.savingtx.push(...added); save(); render();
       toast(`${added.length} innskudd registrert`, () => { const ids = new Set(added.map(x => x.id)); S.savingtx = S.savingtx.filter(t => !ids.has(t.id)); save(); render(); });
     });
