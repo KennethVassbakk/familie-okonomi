@@ -40,7 +40,7 @@ function normalize(d) {
   arr('savings', r => ({ ...base(r), type: SAVETYPES.includes(r.type) ? r.type : 'Annet', balance: n(r.balance), goal: n(r.goal), goalDate: r.goalDate ? String(r.goalDate).slice(0,10) : '', monthly: n(r.monthly), kid: kidFix(r.kid) }));
   arr('savingtx', r => ({ u: n(r.u), group: r.group || undefined, id: String(r.id || uid()), savingId: String(r.savingId ?? ''), date: String(r.date || today()).slice(0,10), amount: Math.abs(n(r.amount)), dir: r.dir === 'out' ? 'out' : 'in', payer: okPayer(r.payer) || r.payer === 'x' ? r.payer : 'f', name: String(r.name ?? '') }));
   arr('assets', r => ({ ...base(r), type: ASSETTYPES.includes(r.type) ? r.type : 'Annet', value: n(r.value), updated: r.updated ? String(r.updated).slice(0,10) : today() }));
-  arr('transfers', r => ({ u: n(r.u), id: String(r.id || uid()), owner: adultIds.includes(r.owner) || acctIds.includes(r.owner) ? r.owner : adultIds[0], to: acctIds.includes(r.to) ? r.to : 'f', amount: n(r.amount), date: String(r.date || today()).slice(0,10), name: String(r.name ?? '') }));
+  arr('transfers', r => ({ u: n(r.u), id: String(r.id || uid()), owner: adultIds.includes(r.owner) || acctIds.includes(r.owner) ? r.owner : adultIds[0], to: acctIds.includes(r.to) ? r.to : 'f', amount: n(r.amount), date: String(r.date || today()).slice(0,10), name: String(r.name ?? ''), rep: r.rep === 'm' ? 'm' : '', src: String(r.src ?? ''), skip: list(r.skip).map(String) }));
   return out;
 }
 
@@ -141,6 +141,20 @@ function stamp() {
   const cut = now - 120 * 864e5; Object.keys(S.deleted).forEach(id => { if (S.deleted[id] < cut) delete S.deleted[id]; });
 }
 buildSnap();
+/* Faste overføringer: en overføring med rep 'm' er en mal. Hver måned etter malens måned, til og med inneværende måned,
+   får en kopi med id «<mal-id>-<måned>», så flere enheter lager den samme raden. Sletter man en kopi, legges måneden i malens skip. */
+function fillRecurring() {
+  const cm = curMonth(), have = new Set(S.transfers.map(t => t.id)), added = [];
+  S.transfers.filter(t => t.rep === 'm').forEach(t => {
+    for (let m = addMonth(t.date.slice(0,7), 1); m <= cm; m = addMonth(m, 1)) {
+      const id = `${t.id}-${m}`;
+      if (have.has(id) || (t.skip || []).includes(m)) continue;
+      added.push({ id, owner: t.owner, to: t.to, amount: t.amount, date: `${m}-${pad(Math.min(Number(t.date.slice(8)), daysIn(m)))}`, name: t.name, rep: '', src: t.id, skip: [] });
+    }
+  });
+  if (added.length) S.transfers.push(...added);
+  return added.length;
+}
 function save(skipSync) {
   stamp();
   S.updatedAt = Date.now();

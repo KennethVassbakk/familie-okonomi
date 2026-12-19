@@ -63,8 +63,11 @@ document.addEventListener('click', e => {
     let goneT = [];
     if (type === 'loan') { goneP = S.payments.filter(p => p.loanId === id); S.payments = S.payments.filter(p => p.loanId !== id); }
     if (type === 'saving') { goneT = S.savingtx.filter(t => t.savingId === id); S.savingtx = S.savingtx.filter(t => t.savingId !== id); }
+    // sletter man en automatisk kopi, skal den ikke komme tilbake
+    let tpl = type === 'transfer' && gone.src ? S.transfers.find(t => t.id === gone.src) : null; const skipM = gone.date.slice(0,7);
+    if (tpl && !(tpl.skip || []).includes(skipM)) tpl.skip = [...(tpl.skip || []), skipM]; else tpl = null;
     save(); closeSheet(); render();
-    toast(`${cap(sc.t)} slettet`, () => { coll.splice(i, 0, gone); S.payments.push(...goneP); S.savingtx.push(...goneT); save(); render(); });
+    toast(`${cap(sc.t)} slettet`, () => { coll.splice(i, 0, gone); S.payments.push(...goneP); S.savingtx.push(...goneT); if (tpl) tpl.skip = tpl.skip.filter(m => m !== skipM); save(); render(); });
   }
   else if (a === 'setMe') { try { localStorage.setItem(ME_KEY, d.id); } catch {} render(); toast('Denne enheten er satt til ' + byName(d.id)); }
   else if (a === 'clearSample') {
@@ -128,9 +131,9 @@ document.addEventListener('click', e => {
     $('#scrim .action button').style.color = 'var(--blue)';
   }
   else if (a === 'copyTransfers') {
-    const prev = addMonth(ui.month, -1), src = S.transfers.filter(t => t.date.startsWith(prev));
-    if (!src.length) { toast('Ingen overføringer i ' + monthName(prev)); return; }
-    const added = src.map(t => ({ ...t, id: uid(), date: ui.month + t.date.slice(7) }));
+    const prev = addMonth(ui.month, -1), src = S.transfers.filter(t => t.date.startsWith(prev) && !t.rep && !t.src); // faste overføringer kommer av seg selv
+    if (!src.length) { toast(S.transfers.some(t => t.date.startsWith(prev)) ? 'Overføringene i ' + monthName(prev) + ' er faste og legges inn automatisk' : 'Ingen overføringer i ' + monthName(prev)); return; }
+    const added = src.map(t => ({ ...t, id: uid(), date: ui.month + '-' + pad(Math.min(Number(t.date.slice(8)), daysIn(ui.month))) }));
     S.transfers.push(...added); save(); render();
     toast(`${added.length} overføringer kopiert`, () => { const ids = new Set(added.map(x => x.id)); S.transfers = S.transfers.filter(t => !ids.has(t.id)); save(); render(); });
   }

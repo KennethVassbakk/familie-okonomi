@@ -10,7 +10,7 @@ const SCHEMA = {
   saving: { coll: 'savings', t: 'sparing', nt: 2, f: [['name','Navn','text'],['type','Type','select',() => SAVETYPES.map(c => [c,c])],['owner','Hvem eier','ownerall'],['kid','Øremerket barn','select',kidOpts,it => !isChild(it.owner)],['balance','Saldo nå','money'],['monthly','Planlagt per mnd','money'],['goal','Sparemål','money'],['goalDate','Mål innen','date']] },
   savingtx: { coll: 'savingtx', t: 'innskudd', nt: 1, nameOpt: 1, f: [['savingId','Konto','select',() => S.savings.map(sv => [sv.id, sv.name])],['dir','Type','select',() => [['in','Innskudd'],['out','Uttak']]],['payer','Fra','payerx',null,it => it.dir !== 'out'],['amount','Beløp','money'],['date','Dato','date'],['name','Notat','text']] },
   asset: { coll: 'assets', t: 'eiendel', f: [['name','Navn','text'],['type','Type','select',() => ASSETTYPES.map(c => [c,c])],['owner','Hvem eier','ownerall'],['value','Verdi nå','money'],['updated','Verdsatt','date']] },
-  transfer: { coll: 'transfers', t: 'overføring', nameOpt: 1, f: [['owner','Fra','from'],['to','Til','acct',null,() => accts().length > 1],['amount','Beløp','money'],['date','Dato','date'],['name','Notat','text']] }
+  transfer: { coll: 'transfers', t: 'overføring', nameOpt: 1, f: [['owner','Fra','from'],['to','Til','acct',null,() => accts().length > 1],['amount','Beløp','money'],['date','Dato','date'],['rep','Gjentas','select',() => [['','Nei'],['m','Hver måned']],it => !it.src],['name','Notat','text']] }
 };
 const DEFAULTS = {
   income: () => ({ owner: ui.scope === 'all' ? (me() || adults()[0].id) : ui.scope, category: 'Lønn', freq: 'm', date: today() }),
@@ -76,6 +76,7 @@ function openForm(type, id, pre) {
     <div class="shead"><button type="button" data-act="close">Avbryt</button><h3>${item ? 'Endre' : sc.nt === 2 ? 'Ny' : sc.nt ? 'Nytt' : 'Ny'} ${sc.t}</h3><button class="sv" type="submit">${item ? 'Lagre' : 'Legg til'}</button></div>
     <div class="form">${fields}</div><div class="err" id="ferr"></div>
     ${type === 'transfer' ? '<p class="fhint">Fra en voksen til en felleskonto teller som bidrag. Mellom to felleskontoer flyttes bare pengene, og det teller ikke som bidrag.</p>' : ''}
+    ${type === 'transfer' ? `<p class="fhint">${sheetState.v.src ? 'Denne er lagt inn automatisk fra en fast overføring. Endringer her gjelder bare denne måneden. Slett den hvis den ikke ble gjort denne måneden.' : '«Hver måned» legger inn overføringen automatisk på samme dato hver måned. Velg «Nei» for å stoppe den. Overføringer som allerede er lagt inn, blir stående.'}</p>` : ''}
     ${type === 'income' ? '<p class="fhint">«Går inn på» styrer om inntekten regnes som personlig eller felles. Barnebidrag og barnetrygd som går rett inn på en felleskonto, regnes som felles og påvirker ikke andelen etter inntekt.</p>' : ''}
     ${(type === 'fixed' || type === 'income') ? `<p class="fhint">«Gjelder fra/til» er valgfritt. Sett «til» når noe sies opp, så stemmer historikken.${item ? ' Endrer du beløpet med «Fra og med denne måneden», avsluttes den gamle raden og en ny starter, slik at tidligere måneder beholder det gamle beløpet.' : ''}</p>` : ''}
     ${type === 'fixed' ? '<p class="fhint">Med forfallsdag vises regningen under «Regninger» på oversikten, der dere kan hake den av når den er betalt.</p>' : ''}
