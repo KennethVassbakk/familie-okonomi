@@ -4,7 +4,7 @@ function render() {
   shareMemo = {};
   if (ui.scope !== 'all' && ui.scope !== 'f' && !isAdult(ui.scope)) ui.scope = 'all';
   renderNav();
-  const v = { oversikt: vOversikt, inntekt: vInntekt, faste: vFaste, kategorier: vKategorier, forbruk: vForbruk, lan: vLan, rapport: vRapport, sparing: vSparing, eiendeler: vEiendeler, kontoer: vKontoer, bidrag: vBidrag, aar: vAar, import: vImport, innst: vInnst, mer: vMer }[ui.tab] || vOversikt;
+  const v = { oversikt: vOversikt, inntekt: vInntekt, faste: vFaste, kategorier: vKategorier, forbruk: vForbruk, lan: vLan, rapport: vRapport, sparing: vSparing, eiendeler: vEiendeler, kontoer: vKontoer, bidrag: vBidrag, trans: vTransaksjoner, aar: vAar, import: vImport, innst: vInnst, mer: vMer }[ui.tab] || vOversikt;
   $('#main').innerHTML = v();
   document.title = 'Familieøkonomi · ' + TABS.find(t => t[0] === ui.tab)[1];
   if (ui.tab === 'oversikt') wireChart();

@@ -51,6 +51,7 @@ function rapportDetail(k, ms, C) {
 function vMer() {
   const r = (t, title, sub, ic, col) => `<button class="row" data-tab="${t}"><span class="ic" style="background:${col}">${ic}</span><span class="m"><b>${title}</b><small>${sub}</small></span><span class="chev">${I.chev}</span></button>`;
   return head('Mer', { sub: '' }) + `<div class="list">
+    ${r('trans','Transaksjoner','Alle betalinger og overføringer i måneden, per konto', '<span style="width:18px;display:grid">' + I.trans + '</span>', '#5856d6')}
     ${r('rapport','Rapporter','Snitt per kategori, trender og hva pengene går til', '<span style="width:18px;display:grid">' + I.rapport + '</span>', 'var(--s4)')}
     ${r('bidrag','Bidrag','Hvem bidrar med hva til felles', '<span style="width:18px;display:grid">' + I.bidrag + '</span>', 'var(--s1)')}
     ${r('aar','Årsoversikt','Året samlet, renter og BSU til skattemeldingen', '<span style="width:18px;display:grid">' + I.aar + '</span>', 'var(--s2)')}

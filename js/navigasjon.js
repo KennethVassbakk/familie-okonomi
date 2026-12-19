@@ -1,5 +1,5 @@
 /* ---------- Tilstand for visning ---------- */
-const ui = { open: {}, tab: 'oversikt', rper: 6, rcat: '', bper: 'm', scope: 'all', month: curMonth(), year: Number(curMonth().slice(0,4)), cat: '', q: '', last: { budsjett: 'kategorier', formue: 'lan' }, imp: null, sync: { state: '', msg: '' } };
+const ui = { open: {}, tacc: '', tab: 'oversikt', rper: 6, rcat: '', bper: 'm', scope: 'all', month: curMonth(), year: Number(curMonth().slice(0,4)), cat: '', q: '', last: { budsjett: 'kategorier', formue: 'lan' }, imp: null, sync: { state: '', msg: '' } };
 const isTab = t => TABS.some(x => x[0] === t);
 const tabFromHash = () => { const t = decodeURIComponent(location.hash.slice(1)); return isTab(t) ? t : ''; };
 { let t = tabFromHash(); if (!t) try { t = sessionStorage.getItem('fo.tab'); } catch {} if (isTab(t) && t !== 'import') ui.tab = t; }

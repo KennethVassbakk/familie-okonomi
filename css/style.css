@@ -216,3 +216,7 @@ details summary{cursor:pointer;color:var(--blue);font-weight:600;padding:10px 0;
 .kidchk input:checked+span{background:var(--blue);color:#fff}
 .kidchk input:checked+span::before{content:"✓";font-weight:600}
 .kidchk input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+
+/* Transaksjoner */
+.row.tx.planned{opacity:.55}
+.row.tx.pos .a b{color:var(--green,#34c759)}

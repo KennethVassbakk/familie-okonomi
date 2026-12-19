@@ -11,7 +11,7 @@ En enkel side for å holde styr på familiens økonomi: inntekter, faste utgifte
   - `data.js` – datamodell og lagring
   - `beregninger.js` – summer, perioder og saldoer
   - `navigasjon.js` – faner og tilstand for visning
-  - `visninger/` – én fil per skjerm (oversikt, lister, sparing, bidrag, budsjett, formue, årsoversikt, rapporter)
+  - `visninger/` – én fil per skjerm (oversikt, lister, sparing, bidrag, budsjett, formue, årsoversikt, rapporter, transaksjoner)
   - `import.js` – import fra nettbank
   - `innstillinger.js`, `skjema.js`, `ui.js`, `synk.js`, `tegning.js`
   - `main.js` – hendelser og oppstart. Må lastes sist.

@@ -40,17 +40,18 @@ const I = {
  mer:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/></svg>',
  aar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4m8-4v4"/></svg>',
  import:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5Z"/><path d="M14 3.5v5h5M12 11.5v6m-2.5-2.5L12 17.5l2.5-2.5"/></svg>',
+ trans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13m-3.5-3.5L17 7l-3.5 3.5"/><path d="M20 17H7m3.5-3.5L7 17l3.5 3.5"/></svg>',
  rapport:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5h16"/><path d="M4 15l4.5-4.5 3.5 3 7-7"/><path d="M15 6.5h4v4"/></svg>',
  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
  chev:'<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1.5 1.5 5 5-5 5"/></svg>',
  sync:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.6 1.5A3.8 3.8 0 0 1 17.5 18H7Z"/></svg>'
 };
-const TABS = [['oversikt','Oversikt'],['inntekt','Inntekt'],['faste','Faste utgifter'],['kategorier','Budsjett'],['forbruk','Forbruk'],['lan','Lån'],['sparing','Sparing'],['eiendeler','Eiendeler'],['kontoer','Kontoer'],['bidrag','Bidrag'],['rapport','Rapporter'],['aar','Årsoversikt'],['import','Importer fra bank'],['innst','Innstillinger'],['mer','Mer']];
-const GROUP = { inntekt:'budsjett', faste:'budsjett', kategorier:'budsjett', lan:'formue', sparing:'formue', eiendeler:'formue', kontoer:'formue', bidrag:'mer', rapport:'mer', aar:'mer', import:'mer', innst:'mer', mer:'mer', oversikt:'oversikt', forbruk:'forbruk' };
+const TABS = [['oversikt','Oversikt'],['inntekt','Inntekt'],['faste','Faste utgifter'],['kategorier','Budsjett'],['forbruk','Forbruk'],['lan','Lån'],['sparing','Sparing'],['eiendeler','Eiendeler'],['kontoer','Kontoer'],['bidrag','Bidrag'],['trans','Transaksjoner'],['rapport','Rapporter'],['aar','Årsoversikt'],['import','Importer fra bank'],['innst','Innstillinger'],['mer','Mer']];
+const GROUP = { inntekt:'budsjett', faste:'budsjett', kategorier:'budsjett', lan:'formue', sparing:'formue', eiendeler:'formue', kontoer:'formue', bidrag:'mer', trans:'mer', rapport:'mer', aar:'mer', import:'mer', innst:'mer', mer:'mer', oversikt:'oversikt', forbruk:'forbruk' };
 const SUBS = { budsjett: [['kategorier','Kategorier'],['faste','Faste'],['inntekt','Inntekt']], formue: [['lan','Lån'],['sparing','Sparing'],['eiendeler','Eiendeler'],['kontoer','Kontoer']] };
 const NAV = [['oversikt','Oversikt'],['budsjett','Budsjett'],['forbruk','Forbruk'],['formue','Formue']];
-const MORE = [['rapport','Rapporter'],['bidrag','Bidrag'],['aar','Årsoversikt'],['import','Importer fra bank'],['innst','Innstillinger']];
+const MORE = [['trans','Transaksjoner'],['rapport','Rapporter'],['bidrag','Bidrag'],['aar','Årsoversikt'],['import','Importer fra bank'],['innst','Innstillinger']];
 const ASSETTYPES = ['Bolig','Hytte','Bil','Båt','Annet'];
 const MONTHS = ['januar','februar','mars','april','mai','juni','juli','august','september','oktober','november','desember'];
 const COLLS = ['income','fixed','expenses','loans','payments','transfers','savings','savingtx','assets'];

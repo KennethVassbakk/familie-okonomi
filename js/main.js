@@ -5,6 +5,7 @@ document.addEventListener('click', e => {
   if (d.nav || d.tab) {
     if ($('#scrim')) closeSheet();
     goTab(d.nav ? (SUBS[d.nav] ? ui.last[d.nav] : d.nav) : d.tab); return; }
+  if (d.tacc !== undefined) { ui.tacc = d.tacc; render(); return; }
   if (d.more) { ui.open[d.more] = !ui.open[d.more]; render(); return; }
   if (d.budget) { openBudget(d.budget); return; }
   if (d.rper) { ui.rper = Number(d.rper); render(); return; }
