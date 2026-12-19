@@ -154,6 +154,9 @@ function netWorth(scope, mk) {
   const homeD = S.loans.filter(l => !isLent(l) && l.kind === 'bank' && l.type === 'Boliglån').reduce((s,l) => s + remaining(l) * P(l.owner), 0);
   return { assets, saving, lent, debt, cash, net: assets + saving + lent + cash - debt, ltv: homeV && homeD ? homeD / homeV : null };
 }
+// Hvem som betaler en regning: eieren hvis den er personlig, ellers den som er satt som betaler (person eller konto)
+const billPayer = b => b.kind === 'loan' ? (isFelles(b.it.owner) ? b.it.payFrom : b.it.owner) : (isFelles(b.it.owner) ? b.it.payer : b.it.owner);
+const payerPill = id => `<span class="pill" style="--c:${isAdult(id) ? ownerCol(id) : ownerCol('f')}">${isAdult(id) ? esc(ownerName(id)) : 'Felles'}</span>`;  // kontoer er felles; da står det bare «Felles»
 function bills(mk, scope) {
   const out = [], dim = daysIn(mk), mo = Number(mk.slice(5));
   S.fixed.forEach(f => {
