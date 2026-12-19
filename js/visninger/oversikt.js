@@ -92,7 +92,7 @@ function billsCard(mk) {
   return `<section class="card" style="margin-top:14px"><h2>Regninger i ${monthName(mk)} <small class="num">${paid} av ${bs.length} betalt</small></h2>
     ${open.length ? open.slice(0,4).map(b => { const w = whenText(mk, b.day), late = mk === curMonth() && b.day < Number(today().slice(8));
       return `<div class="bill"><button class="chk" data-act="paybill" data-kind="${b.kind}" data-id="${esc(b.it.id)}" aria-pressed="false" aria-label="Merk ${esc(b.it.name)} som betalt">${I.check}</button>
-      <span class="m"><span>${esc(b.it.name)}</span><small class="${late ? 'late' : ''}">${w}${b.kind === 'loan' ? ' · lån' : ''}</small></span><b class="num">${kr(b.amount)}</b></div>`; }).join('')
+      <span class="m"><span>${esc(b.it.name)}</span><small class="${late ? 'late' : ''}">${w}${b.kind === 'loan' ? ' · lån' : ''}</small></span><b class="num">${b.est ? (b.amount ? 'ca. ' + kr(b.amount) : '<span class="muted">Varierer</span>') : kr(b.amount)}</b></div>`; }).join('')
       + (open.length > 4 ? `<button class="link" data-tab="faste">+ ${open.length - 4} til</button>` : '')
       + `<p class="muted small num" style="margin:10px 0 0">Gjenstår å betale: ${kr(sumOpen)}</p>`
       : `<p style="margin:0">Alle regningene for ${monthName(mk)} er betalt.</p>`}
@@ -133,7 +133,7 @@ function loansCard(mk) {
     ${ls.length ? ls.map(l => { const r = remaining(l), o = l.original || l.balance, pct = o ? Math.max(0, Math.min(100, (o - r) / o * 100)) : 0;
       return `<div class="loanrow"><div class="t"><b style="font-weight:600">${esc(l.name)}${l.kind === 'private' ? ' <span class="muted small" style="font-weight:400">· privat</span>' : ''}</b><span class="num">${kr(r)}</span></div>
       <div class="prog" title="${Math.round(pct)} % nedbetalt"><i style="width:${pct}%"></i></div>
-      <div class="muted small" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${Math.round(pct)} % nedbetalt · ${l.rate.toLocaleString('nb-NO')} % rente</span><span class="num">${kr(l.monthly)}/mnd · ${esc(ownerName(l.owner))}</span></div>
+      <div class="muted small" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${Math.round(pct)} % nedbetalt · ${l.rate.toLocaleString('nb-NO')} % rente</span><span class="num">${l.est ? 'ca. ' : ''}${kr(loanEst(l))}/mnd · ${esc(ownerName(l.owner))}</span></div>
       <div class="small">${esc(payoffText(l))}</div></div>`; }).join('') : '<div class="empty">Ingen lån registrert</div>'}
     ${lent.length ? `<p class="muted small" style="margin:12px 0 0;border-top:.5px solid var(--sep);padding-top:10px">Andre skylder dere ${kr(lent.reduce((s,l) => s + remaining(l), 0))} (${lent.map(l => esc(l.lender || l.name)).join(', ')}).</p>` : ''}
   </section>`;
