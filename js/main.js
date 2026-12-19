@@ -102,9 +102,9 @@ document.addEventListener('click', e => {
   else if (a === 'rmPerson') {
     const id = d.id, p = pById(id); if (!p) return;
     if (p.role === 'adult' && adults().length === 1) { toast('Det må være minst én voksen'); return; }
-    const refs = COLLS.reduce((s,k) => s + S[k].filter(x => x.owner === id || x.payer === id || x.kid === id).length, 0);
+    const refs = COLLS.reduce((s,k) => s + S[k].filter(x => x.owner === id || x.payer === id || String(x.kid).split(',').includes(id)).length, 0);
     const doIt = () => { const old = JSON.stringify(S);
-      COLLS.forEach(k => S[k].forEach(x => { if (x.owner === id) x.owner = 'f'; if (x.payer === id) x.payer = 'f'; if (x.kid === id) x.kid = ''; }));
+      COLLS.forEach(k => S[k].forEach(x => { if (x.owner === id) x.owner = 'f'; if (x.payer === id) x.payer = 'f'; if (String(x.kid).split(',').includes(id)) x.kid = x.kid.split(',').filter(k => k !== id).join(','); }));
       S.transfers = S.transfers.filter(t => t.owner !== id); S.settings.people = people().filter(x => x.id !== id); delete S.settings.customShares[id];
       if (ui.scope === id) ui.scope = 'all'; Object.assign(S, normalize(S)); save(); render();
       toast(`${p.name} er fjernet`, () => { S = normalize(JSON.parse(old)); save(); render(); }); };
@@ -123,8 +123,8 @@ document.addEventListener('click', e => {
     const mk = ui.month, date = mk === curMonth() ? today() : mk + '-25';
     const todo = filt(S.savings).filter(sv => sv.monthly > 0 && !S.savingtx.some(t => t.savingId === sv.id && t.date.startsWith(mk)));
     if (!todo.length) { toast('Månedens sparing er allerede registrert'); return; }
-    confirmSheet('Registrere sparing?', `Legger inn ${todo.length} innskudd for ${monthName(mk)} med planlagt beløp. Du kan endre hvert enkelt etterpå.`, 'Registrer', () => {
-      const added = todo.map(sv => ({ id: uid(), savingId: sv.id, dir: 'in', payer: isAdult(sv.owner) ? sv.owner : 'f', amount: sv.monthly, date, name: '' }));
+    confirmSheet('Registrere sparing?', `Legger inn ${todo.length} innskudd for ${monthName(mk)} med planlagt beløp, trukket fra kontoen som er valgt på hver sparing. Du kan endre hvert enkelt etterpå.`, 'Registrer', () => {
+      const added = todo.map(sv => ({ id: uid(), savingId: sv.id, dir: 'in', payer: savFrom(sv), amount: sv.monthly, date, name: '' }));
       S.savingtx.push(...added); save(); render();
       toast(`${added.length} innskudd registrert`, () => { const ids = new Set(added.map(x => x.id)); S.savingtx = S.savingtx.filter(t => !ids.has(t.id)); save(); render(); });
     });

@@ -142,7 +142,7 @@ function kidsCard(mk) {
   const KS = children(); if (!KS.length) return '';
   const kids = KS.map(p => p.name), kidx = id => KS.findIndex(p => p.id === id);
   const sums = kids.map(() => 0);
-  const add = (k, v) => { if (k === '' || k == null) return; if (k === 'both') kids.forEach((_,i) => sums[i] += v / kids.length); else if (kidx(k) >= 0) sums[kidx(k)] += v; };
+  const add = (k, v) => { const ix = kidList(k).map(kidx).filter(i => i >= 0); ix.forEach(i => sums[i] += v / ix.length); };
   S.fixed.forEach(f => add(f.kid, perMonth(f, mk) * part(f.owner, ui.scope, mk)));
   S.expenses.forEach(e => e.date.startsWith(mk) && add(e.kid, e.amount * part(e.owner, ui.scope, mk)));
   const mx = Math.max(1, ...sums);
@@ -151,7 +151,7 @@ function kidsCard(mk) {
     <div class="bars">${kids.map((k,i) => `<div class="bar"><span>${esc(k)}</span><div class="tr"><i style="width:${sums[i] / mx * 100}%;background:var(--s4)"></i></div><span class="v num">${kr(sums[i])}</span></div>`).join('')}</div>
     ${(() => { const sv = kids.map(() => 0), gifts = kids.map(() => 0), y = mk.slice(0,4);
       S.savings.forEach(x => { const who = isChild(x.owner) ? x.owner : x.kid; if (!who) return; const b = savBal(x), g = S.savingtx.filter(t => t.savingId === x.id && t.payer === 'x' && t.dir === 'in' && t.date.startsWith(y)).reduce((a,t) => a + t.amount, 0);
-        const idx = who === 'both' ? kids.map((_,i) => i) : [kidx(who)]; idx.forEach(i => { if (sv[i] != null) { sv[i] += b / idx.length; gifts[i] += g / idx.length; } }); });
+        const idx = kidList(who).map(kidx).filter(i => i >= 0); idx.forEach(i => { if (sv[i] != null) { sv[i] += b / idx.length; gifts[i] += g / idx.length; } }); });
       return sv.some(v => v) ? `<div class="muted small" style="margin:16px 0 6px">Spart til barna</div><table class="pp num"><tbody>${kids.map((k,i) => `<tr><td>${esc(k)}</td><td>${kr(sv[i])}</td><td class="muted">${gifts[i] ? `gaver i år ${kr(gifts[i])}` : ''}</td></tr>`).join('')}</tbody></table>` : ''; })()}
     <button class="link" data-add="split">Registrer gave og fordel den</button>
     <p class="muted small" style="margin:6px 0 0">Merk faste utgifter og kjøp med et barn for å se hva hvert barn koster.</p></section>`;

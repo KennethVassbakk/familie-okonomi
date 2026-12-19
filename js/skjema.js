@@ -1,13 +1,12 @@
 /* ---------- Skjema ---------- */
 const ownerOpts = () => [...adults().map(p => [p.id, p.name]), ['f', 'Felles']];
-const kidOpts = () => [['', 'Ingen'], ...children().map(p => [p.id, p.name]), ...(children().length > 1 ? [['both','Alle barna']] : [])];
 const SCHEMA = {
   income: { coll: 'income', t: 'inntekt', f: [['name','Navn','text'],['category','Kategori','select',() => INCATS.map(c => [c,c])],['owner','Hvem mottar','owner'],['to','Går inn på','select',() => [['', 'Mottakerens egen konto'], ...accts().map(a => [a.id, a.name])]],['amount','Beløp','money'],['freq','Hvor ofte','select',() => Object.entries(FREQ).map(([k,v]) => [k,v.l])],['date','Dato','date',null,it => it.freq === 'once'],['start','Gjelder fra','date',null,it => it.freq !== 'once'],['end','Gjelder til','date',null,it => it.freq !== 'once'],['change','Endringen gjelder','select',() => [['split','Fra denne måneden'],['all','Hele perioden']],it => !!it._edit && it.freq !== 'once']] },
-  fixed: { coll: 'fixed', t: 'fast utgift', f: [['name','Navn','text'],['amount','Beløp','money'],['freq','Hvor ofte','select',() => Object.entries(FREQ).filter(([k]) => k !== 'once').map(([k,v]) => [k,v.l])],['category','Kategori','select',() => CATS.map(c => [c,c])],['owner','Gjelder','owner'],['payer','Betales fra','payer',null,it => it.owner === 'f'],['kid','Gjelder barn','select',kidOpts],['start','Gjelder fra','date'],['end','Gjelder til','date'],['change','Endringen gjelder','select',() => [['split','Fra denne måneden'],['all','Hele perioden']],it => !!it._edit],['due','Forfallsdag','day'],['dueMonth','Forfallsmåned','select',() => [['0','Velg'], ...MONTHS.map((m,i) => [String(i + 1), cap(m)])],it => it.freq === 'y' || it.freq === 'q']] },
-  expense: { coll: 'expenses', t: 'kjøp', nt: 1, f: [['amount','Beløp','money'],['name','Hva','text'],['date','Dato','date'],['category','Kategori','select',() => CATS.map(c => [c,c])],['owner','Gjelder','owner'],['payer','Betalt fra','payer',null,it => it.owner === 'f'],['kid','Gjelder barn','select',kidOpts]] },
+  fixed: { coll: 'fixed', t: 'fast utgift', f: [['name','Navn','text'],['amount','Beløp','money'],['freq','Hvor ofte','select',() => Object.entries(FREQ).filter(([k]) => k !== 'once').map(([k,v]) => [k,v.l])],['category','Kategori','select',() => CATS.map(c => [c,c])],['owner','Gjelder','owner'],['payer','Betales fra','payer',null,it => it.owner === 'f'],['kid','Gjelder barn','kids'],['start','Gjelder fra','date'],['end','Gjelder til','date'],['change','Endringen gjelder','select',() => [['split','Fra denne måneden'],['all','Hele perioden']],it => !!it._edit],['due','Forfallsdag','day'],['dueMonth','Forfallsmåned','select',() => [['0','Velg'], ...MONTHS.map((m,i) => [String(i + 1), cap(m)])],it => it.freq === 'y' || it.freq === 'q']] },
+  expense: { coll: 'expenses', t: 'kjøp', nt: 1, f: [['amount','Beløp','money'],['name','Hva','text'],['date','Dato','date'],['category','Kategori','select',() => CATS.map(c => [c,c])],['owner','Gjelder','owner'],['payer','Betalt fra','payer',null,it => it.owner === 'f'],['kid','Gjelder barn','kids']] },
   loan: { coll: 'loans', t: 'lån', nt: 1, f: [['kind','Slags lån','select',() => [['bank','Banklån'],['private','Privat lån']]],['dir','Retning','select',() => [['owe','Vi har lånt'],['lent','Vi har lånt ut']],it => it.kind === 'private'],['name','Navn','text'],['type','Type','select',() => LOANTYPES.map(c => [c,c]),it => it.kind !== 'private'],['lender','Långiver / person','text'],['owner','Hvem','owner'],['balance','Gjenstår nå','money'],['original','Opprinnelig lån','money'],['rate','Rente %','pct'],['monthly','Per mnd','money'],['est','Beløpet','select',() => [['','Fast'],['1','Varierer']],it => !isLent(it)],['payFrom','Trekkes fra','payer',null,it => !(it.kind === 'private' && it.dir === 'lent')],['due','Forfallsdag','day',null,it => !(it.kind === 'private' && it.dir === 'lent')]] },
   payment: { coll: 'payments', t: 'innbetaling', f: [['loanId','Lån','select',() => S.loans.map(l => [l.id, l.name + (isLent(l) ? ' (utlån)' : '')])],['payer','Betalt av','payer'],['date','Dato','date'],['amount','Innbetalt','money'],['interest','Hvorav renter','money']] },
-  saving: { coll: 'savings', t: 'sparing', nt: 2, f: [['name','Navn','text'],['type','Type','select',() => SAVETYPES.map(c => [c,c])],['owner','Hvem eier','ownerall'],['kid','Øremerket barn','select',kidOpts,it => !isChild(it.owner)],['balance','Saldo nå','money'],['monthly','Planlagt per mnd','money'],['goal','Sparemål','money'],['goalDate','Mål innen','date']] },
+  saving: { coll: 'savings', t: 'sparing', nt: 2, f: [['name','Navn','text'],['type','Type','select',() => SAVETYPES.map(c => [c,c])],['owner','Hvem eier','ownerall'],['kid','Øremerket barn','kids',null,it => !isChild(it.owner)],['balance','Saldo nå','money'],['monthly','Planlagt per mnd','money'],['payFrom','Trekkes fra','payer'],['goal','Sparemål','money'],['goalDate','Mål innen','date']] },
   savingtx: { coll: 'savingtx', t: 'innskudd', nt: 1, nameOpt: 1, f: [['savingId','Konto','select',() => S.savings.map(sv => [sv.id, sv.name])],['dir','Type','select',() => [['in','Innskudd'],['out','Uttak']]],['payer','Fra','payerx',null,it => it.dir !== 'out'],['amount','Beløp','money'],['date','Dato','date'],['name','Notat','text']] },
   asset: { coll: 'assets', t: 'eiendel', f: [['name','Navn','text'],['type','Type','select',() => ASSETTYPES.map(c => [c,c])],['owner','Hvem eier','ownerall'],['value','Verdi nå','money'],['updated','Verdsatt','date']] },
   transfer: { coll: 'transfers', t: 'overføring', nameOpt: 1, f: [['owner','Fra','from'],['to','Til','acct',null,() => accts().length > 1],['amount','Beløp','money'],['date','Dato','date'],['rep','Gjentas','select',() => [['','Nei'],['m','Hver måned']],it => !it.src],['name','Notat','text']] }
@@ -15,8 +14,8 @@ const SCHEMA = {
 const DEFAULTS = {
   income: () => ({ owner: ui.scope === 'all' ? (me() || adults()[0].id) : ui.scope, category: 'Lønn', freq: 'm', date: today() }),
   fixed: () => ({ owner: ui.scope === 'all' ? 'f' : ui.scope, payer: 'f', freq: 'm', category: 'Bolig', kid: '' }),
-  saving: () => ({ owner: ui.scope === 'all' ? 'f' : ui.scope, type: 'Sparekonto', kid: '', goalDate: '' }),
-  savingtx: () => { const sv = S.savings[0]; return { savingId: sv?.id || '', dir: 'in', payer: sv && isAdult(sv.owner) ? sv.owner : 'f', amount: sv?.monthly || '', date: ui.month === curMonth() ? today() : ui.month + '-25', name: '' }; },
+  saving: () => ({ owner: ui.scope === 'all' ? 'f' : ui.scope, payFrom: isAdult(ui.scope) ? ui.scope : 'f', type: 'Sparekonto', kid: '', goalDate: '' }),
+  savingtx: () => { const sv = S.savings[0]; return { savingId: sv?.id || '', dir: 'in', payer: sv ? savFrom(sv) : 'f', amount: sv?.monthly || '', date: ui.month === curMonth() ? today() : ui.month + '-25', name: '' }; },
   asset: () => ({ owner: ui.scope === 'all' ? 'f' : ui.scope, type: 'Bolig', updated: today() }),
   transfer: () => ({ owner: isAdult(ui.scope) ? ui.scope : (me() || adults()[0].id), to: 'f', date: ui.month === curMonth() ? today() : ui.month + '-25', name: '' }),
   expense: () => ({ owner: ui.scope === 'all' ? 'f' : ui.scope, date: ui.month === curMonth() ? today() : ui.month + '-01', category: 'Mat', kid: '', payer: 'f' }),
@@ -67,6 +66,10 @@ function openForm(type, id, pre) {
     const segs = { owner: ownerOpts(), ownerall: [...AP, ['f', 'Felles'], ...children().map(p => [p.id, p.name])], payer: payerOpts(), from: accts().length > 1 ? payerOpts() : AP, person: AP, payerx: [...payerOpts(), ['x', 'Gave']], acct: accts().map(a => [a.id, a.name]) };
     if (segs[kind] && (segs[kind].length > 4 || segs[kind].reduce((s,[,l]) => s + l.length, 0) > 30 || segs[kind].some(([,l]) => l.length > 12))) return `<div class="fld"${hide} data-k="${k}"><label for="f_${k}">${label}</label><select id="f_${k}" name="${k}">${segs[kind].map(([o,l]) => `<option value="${esc(o)}" ${String(val) === String(o) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
     if (segs[kind]) return `<div class="fld"${hide} data-k="${k}" style="display:${hide ? 'none' : 'flex'};flex-direction:column;align-items:stretch;gap:0;padding-top:8px">${kind !== 'owner' ? `<span class="small muted" style="padding-top:2px">${label}</span>` : ''}<div class="seg" role="group" aria-label="${label}">${segs[kind].map(([o,l]) => `<button type="button" data-own="${o}" data-key="${k}" aria-pressed="${val === o}">${esc(l)}</button>`).join('')}</div></div>`;
+    if (kind === 'kids') { // avkrysning for ett, flere eller alle barn
+      if (!children().length) return '';
+      const on = kidList(val);
+      return `<div class="fld kidfld"${hide} data-k="${k}"><span class="lbl">${label}</span><div class="kidchips">${children().map(p => `<label class="kidchk"><input type="checkbox" data-kidbox value="${esc(p.id)}" ${on.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('')}</div></div>`; }
     if (kind === 'select') return `<div class="fld"${hide} data-k="${k}"><label for="f_${k}">${label}</label><select id="f_${k}" name="${k}"${auto}>${opts().map(([o,l]) => `<option value="${esc(o)}" ${String(val) === String(o) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
     const attrs = kind === 'money' ? 'inputmode="decimal" data-money placeholder="0 kr"' : kind === 'pct' ? 'inputmode="decimal" placeholder="0,0"' : kind === 'day' ? 'inputmode="numeric" placeholder="Valgfritt, 1–31"' : kind === 'date' ? 'type="date"' : `type="text" autocomplete="off" placeholder="${k === 'name' && !sc.nameOpt ? 'Påkrevd' : 'Valgfritt'}"`;
     const shown = kind === 'money' && val !== '' && val !== 0 ? Number(val).toLocaleString('nb-NO', { maximumFractionDigits: 2 }) : kind === 'money' && val === 0 ? '' : kind === 'pct' && val !== '' ? String(val).replace('.', ',') : kind === 'day' ? (val || '') : val;
@@ -84,6 +87,7 @@ function openForm(type, id, pre) {
     ${type === 'loan' ? '<p class="fhint">Varierer terminbeløpet, for eksempel på et boliglån med flytende rente, velger du «Varierer» og skriver et omtrentlig beløp. Når du haker av terminen, fyller du inn det som faktisk ble trukket. Etter hvert brukes snittet av de tre siste månedene som anslag.</p>' : ''}
     ${type === 'loan' ? '<p class="fhint">«Gjenstår nå» er utgangspunktet. Avdrag du registrerer som innbetalinger, trekkes fra. For private lån uten rente setter du renten til 0.</p>' : ''}
     ${type === 'savingtx' ? '<p class="fhint">«Gave» brukes for penger fra besteforeldre og andre. Skriv gjerne hvem i notatet. Gaver øker saldoen, men trekkes ikke fra husholdningens budsjett og regnes ikke som bidrag.</p>' : ''}
+    ${type === 'saving' ? '<p class="fhint">«Trekkes fra» er kontoen den faste sparingen betales fra: en voksens egen konto eller en felleskonto. Den brukes når du registrerer månedens sparing, og trekkes fra saldoen på den kontoen.</p>' : ''}
     ${type === 'saving' ? '<p class="fhint">Sparemål og dato er valgfrie. Velg et barn hvis kontoen er barnets. Med et mål viser siden når dere når det i dagens tempo.</p>' : ''}
     ${type === 'payment' ? '<p class="fhint">Avdraget (innbetalt minus renter) trekkes fra restgjelden. Rentene er fylt inn som et anslag, så sjekk mot banken.</p>' : ''}
     ${item && (item.by || item.eb) ? `<p class="fhint">${[item.by && byName(item.by) ? 'Lagt inn av ' + esc(byName(item.by)) : '', item.eb && item.eb !== item.by && byName(item.eb) ? 'sist endret av ' + esc(byName(item.eb)) : ''].filter(Boolean).join(', ').replace(/^s/, 'S')}.</p>` : ''}
@@ -94,7 +98,7 @@ function openForm(type, id, pre) {
   frm.querySelectorAll('[data-money]').forEach(el => el.addEventListener('blur', () => { if (el.value.trim()) { const v = n(el.value); el.value = v ? v.toLocaleString('nb-NO', { maximumFractionDigits: 2 }) : ''; } }));
   frm.addEventListener('change', e => {
     if (e.target.name) { sheetState.v[e.target.name] = e.target.value; refreshVis(); }
-    if (e.target.name === 'savingId' && !sheetState.id) { const sv = S.savings.find(x => x.id === e.target.value); if (sv) { if (sv.monthly) $('#f_amount').value = sv.monthly; sheetState.v.payer = isAdult(sv.owner) ? sv.owner : 'f'; frm.querySelectorAll('[data-key=payer]').forEach(b => b.setAttribute('aria-pressed', b.dataset.own === sheetState.v.payer)); } }
+    if (e.target.name === 'savingId' && !sheetState.id) { const sv = S.savings.find(x => x.id === e.target.value); if (sv) { if (sv.monthly) $('#f_amount').value = sv.monthly; sheetState.v.payer = savFrom(sv); const ps = $('#f_payer'); if (ps) ps.value = sheetState.v.payer; frm.querySelectorAll('[data-key=payer]').forEach(b => b.setAttribute('aria-pressed', b.dataset.own === sheetState.v.payer)); } }
     if (e.target.name === 'loanId' && !sheetState.id) { const l = S.loans.find(x => x.id === e.target.value); if (l) { $('#f_amount').value = loanEst(l) ? loanEst(l).toLocaleString('nb-NO') : ''; $('#f_interest').value = Math.round(remaining(l) * l.rate / 1200); sheetState.v.payer = l.payFrom; const ps = $('#f_payer'); if (ps) ps.value = l.payFrom; frm.querySelectorAll('[data-key=payer]').forEach(b => b.setAttribute('aria-pressed', b.dataset.own === sheetState.v.payer)); } }
   });
 }
@@ -106,6 +110,9 @@ function submitForm() {
   const { type, id, v } = sheetState; const sc = SCHEMA[type]; const out = { ...v };
   for (const [k,,kind] of sc.f) {
     if (['owner','ownerall','payer','person','payerx','acct','from'].includes(kind)) { const el = document.getElementById('f_' + k); if (el) out[k] = el.value; continue; }
+    if (kind === 'kids') { const fld = document.querySelector(`#frm [data-k=${k}]`); if (!fld) continue;
+      const ch = [...fld.querySelectorAll('[data-kidbox]:checked')].map(x => x.value);
+      out[k] = fld.hidden ? '' : ch.length > 1 && ch.length === children().length ? 'both' : ch.join(','); continue; }
     const el = document.getElementById('f_' + k); if (!el) continue;
     out[k] = kind === 'money' || kind === 'pct' || kind === 'day' ? n(el.value) : el.value.trim();
   }
@@ -143,7 +150,7 @@ function submitForm() {
   if (type === 'expense' && !id) ui.month = out.date.slice(0,7);
 }
 
-const kidAccounts = kid => S.savings.filter(x => x.owner === kid || x.kid === kid || (x.kid === 'both' && isChild(kid)));
+const kidAccounts = kid => S.savings.filter(x => x.owner === kid || kidList(x.kid).includes(kid));
 function openSplit(kid) {
   const KS = children(); if (!KS.length) { toast('Legg til et barn under Innstillinger først'); return; }
   kid = kid && isChild(kid) ? kid : (sheetState?.split?.kid || KS[0].id);
