@@ -1409,7 +1409,7 @@ function vInnst() {
     <label class="row" style="cursor:pointer"><span class="ic" style="background:var(--s3)">↑</span><span class="m"><b>Importer sikkerhetskopi</b><small>Erstatter dataene her med innholdet i filen</small></span><span class="chev">${I.chev}</span><input type="file" id="importFile" accept=".json,application/json" hidden></label>
     ${S.sample ? `<button class="row" data-act="clearSample"><span class="ic" style="background:var(--s4)">✓</span><span class="m"><b>Start med tomt oppsett</b><small>Fjerner alle eksempeldata, også kontoer og barn</small></span><span class="chev">${I.chev}</span></button>` : ''}
     ${Object.keys(S.settings.rules).length ? `<button class="row" data-act="resetRules"><span class="ic" style="background:#8e8e93">↺</span><span class="m"><b>Nullstill importregler</b><small>${Object.keys(S.settings.rules).length} kategorier siden har lært fra importer</small></span><span class="chev">${I.chev}</span></button>` : ''}
-    <button class="row" data-act="wipe"><span class="ic" style="background:var(--red)">×</span><span class="m"><b style="color:var(--red)">Slett alle data</b><small>Kan ikke angres</small></span><span class="chev">${I.chev}</span></button>
+    <button class="row" data-act="wipe"><span class="ic" style="background:var(--red)">×</span><span class="m"><b style="color:var(--red)">Slett data på denne enheten</b><small>Google Sheets røres ikke</small></span><span class="chev">${I.chev}</span></button>
   </div>
   <p class="muted small" style="margin:0 4px">Alt lagres i denne nettleseren. Uten Google Sheets må hver voksen bruke samme enhet, eller dere kan flytte data med sikkerhetskopi.</p>`;
 }
@@ -1791,8 +1791,14 @@ document.addEventListener('click', e => {
     S = normalize({ deleted: S.deleted, settings: { syncUrl, syncToken, autoSync, lastBackup, people: [{ id: 'a', name: 'Voksen 1', role: 'adult' }, { id: 'b', name: 'Voksen 2', role: 'adult' }] } }); save(); render();
     toast('Eksempeldata fjernet', () => { S = normalize(JSON.parse(old)); save(); render(); });
   }
-  else if (a === 'wipe') confirmSheet('Slette alle data?', 'Inntekter, utgifter, lån, sparing, kontoer og budsjett i denne nettleseren slettes. Personene beholdes. Er Google Sheets koblet til, blir også regnearket tømt ved neste lagring.', 'Slett alt', () => {
-    COLLS.forEach(k => S[k] = []); S.settings.budgets = {}; S.settings.giftSplit = {}; S.settings.accounts = [{ id: 'f', name: 'Felleskonto', start: 0, startDate: '', checks: [] }]; S.sample = false; save(); render(); toast('Alle data er slettet'); });
+  else if (a === 'wipe') confirmSheet('Slette data på denne enheten?', 'Inntekter, utgifter, lån, sparing, kontoer og budsjett på denne enheten slettes, og synk kobles fra. Regnearket i Google Sheets røres ikke. Personene beholdes.', 'Slett', () => {
+    const old = JSON.stringify(S);
+    clearTimeout(syncTimer); S.settings.syncUrl = ''; S.settings.syncToken = '';
+    COLLS.forEach(k => S[k] = []); S.settings.budgets = {}; S.settings.giftSplit = {}; S.settings.accounts = [{ id: 'f', name: 'Felleskonto', start: 0, startDate: '', checks: [] }]; S.sample = false;
+    S.deleted = {}; buildSnap();  // ingen slettemerker, så en senere tilkobling aldri sletter noe i regnearket
+    save(true); render();
+    toast('Data på denne enheten er slettet', () => { S = normalize(JSON.parse(old)); buildSnap(); save(true); render(); });
+  });
   else if (a === 'addPerson') { const role = d.role, cnt = people().filter(p => p.role === role).length + 1; const id = uid(); S.settings.people.push({ id, name: (role === 'adult' ? 'Voksen ' : 'Barn ') + cnt, role }); save(); render(); setTimeout(() => { const el = document.getElementById('pn_' + id); el?.focus(); el?.select(); }, 30); }
   else if (a === 'acctStart') openAcctSheet(d.id, 'start');
   else if (a === 'acctMove') openForm('transfer', null, { owner: d.id, to: accts().find(x => x.id !== d.id).id, name: '' });
