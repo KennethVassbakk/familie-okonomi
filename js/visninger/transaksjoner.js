@@ -28,7 +28,7 @@ function txList(mk) {
     ps.forEach(p => add({ kind: 'loan', type: 'payment', it: p, title: l.name, from: P(p.payer), to: L(l.name), date: p.date, amount: p.amount, note: p.interest ? `${kr(p.interest)} i renter` : '' }));
     if (!ps.length && remaining(l) > 0 && loanEst(l) > 0) add({ kind: 'loan', type: 'loan', it: l, title: l.name, from: P(l.payFrom), to: L(l.name), date: day(l.due), amount: loanEst(l), est: !!l.est, planned: true, note: 'ikke registrert' });
   });
-  S.expenses.forEach(e => { if (e.date.startsWith(mk)) add({ kind: 'exp', type: 'expense', it: e, title: e.name || e.category, from: P(isFelles(e.owner) ? e.payer : e.owner), to: L(e.category), date: e.date, amount: e.amount }); });
+  S.expenses.forEach(e => { if (e.date.startsWith(mk)) add({ kind: e.bill ? 'fix' : 'exp', type: 'expense', it: e, title: e.name || e.category, from: P(isFelles(e.owner) ? e.payer : e.owner), to: L(e.category), date: e.date, amount: e.amount, planned: e.bill === 'open', note: e.bill === 'open' ? 'ikke betalt' : e.bill ? 'betalt' : '' }); });
   S.transfers.forEach(t => { if (t.date.startsWith(mk)) add({ kind: 'tr', type: 'transfer', it: t, title: t.name || 'Overføring', from: P(t.owner), to: P(t.to), date: t.date, amount: t.amount, note: t.rep || t.src ? 'fast' : '' }); });
   S.savings.forEach(sv => {
     const ts = S.savingtx.filter(t => t.savingId === sv.id && t.date.startsWith(mk));

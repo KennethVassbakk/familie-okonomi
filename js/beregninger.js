@@ -181,6 +181,10 @@ function bills(mk, scope) {
     if (!l.due || isLent(l) || remaining(l) <= 0 || !billFor(l.owner, l.payFrom, scope)) return;
     out.push({ kind: 'loan', it: l, day: Math.min(l.due, dim), amount: loanEst(l), est: !!l.est, paid: S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)) });
   });
+  S.expenses.forEach(e => { // engangsregninger
+    if (!e.bill || !e.date.startsWith(mk) || !billFor(e.owner, e.payer, scope)) return;
+    out.push({ kind: 'expense', it: e, day: Number(e.date.slice(8)), amount: e.amount, paid: e.bill === 'paid' });
+  });
   return out.sort((a,b) => a.day - b.day);
 }
 function whenText(mk, day) {

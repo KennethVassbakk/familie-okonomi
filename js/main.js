@@ -15,7 +15,7 @@ document.addEventListener('click', e => {
   if (d.scope) { ui.scope = d.scope; render(); return; }
   if (d.mstep) { ui.month = addMonth(ui.month, Number(d.mstep)); ui.cat = ''; render(); return; }
   if (d.cat != null && t.closest('.chips')) { ui.cat = d.cat; render(); return; }
-  if (d.add) { if (d.add === 'choose') chooser(); else if (d.add === 'split') openSplit(d.kid); else openForm(d.add); return; }
+  if (d.add) { if (d.add === 'choose') chooser(); else if (d.add === 'split') openSplit(d.kid); else if (d.add === 'bill') openForm('expense', null, { bill: 'open' }); else openForm(d.add); return; }
   if (d.edit) { openForm(d.edit, d.id); return; }
   if (d.own) { t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); sheetState.v[d.key || 'owner'] = d.own; refreshVis(); return; }
   if (d.bper) { ui.bper = d.bper; render(); return; }
@@ -37,6 +37,7 @@ document.addEventListener('click', e => {
   else if (a === 'clearBudget') { const old = { ...S.settings.budgets }; S.settings.budgets = {}; save(); render(); toast('Alle budsjetter er fjernet', () => { S.settings.budgets = old; save(); render(); }); }
   else if (a === 'paybill') {
     const mk = ui.month;
+    if (d.kind === 'expense') { const e = S.expenses.find(x => x.id === d.id); if (!e) return; e.bill = 'paid'; save(); render(); toast(`${e.name || 'Regningen'} er merket som betalt`, () => { e.bill = 'open'; save(); render(); }); return; }
     if (d.kind === 'fixed') { const f = S.fixed.find(x => x.id === d.id); if (!f) return; if (f.est) { openActual(f, mk); return; } f.paid = [...f.paid.filter(m => m !== mk), mk]; save(); render(); toast(`${f.name} er merket som betalt`, () => { f.paid = f.paid.filter(m => m !== mk); save(); render(); }); }
     else { const l = S.loans.find(x => x.id === d.id); if (!l) return;
       if (l.est) { // beløpet varierer: spør hva som faktisk ble betalt
