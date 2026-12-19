@@ -23,7 +23,7 @@ main{padding:calc(12px + env(safe-area-inset-top)) 16px calc(96px + env(safe-are
 .scroll{overflow-x:auto}
 @media(min-width:900px){
  .app{grid-template-columns:232px 1fr}
- nav.tabs{position:sticky;top:0;inset:auto;height:100dvh;display:flex;flex-direction:column;gap:2px;padding:24px 12px;border-top:0;border-right:.5px solid var(--sep);background:var(--card);backdrop-filter:none}
+ nav.tabs{position:sticky;inset:0 auto auto 0;height:100dvh;display:flex;flex-direction:column;gap:2px;padding:24px 12px;border-top:0;border-right:.5px solid var(--sep);background:var(--card);backdrop-filter:none}
  nav.tabs button{flex-direction:row;gap:12px;font-size:15px;padding:8px 12px;border-radius:10px;justify-content:flex-start;min-height:40px;color:var(--ink)}
  nav.tabs button svg{width:20px;height:20px;color:var(--blue)}
  nav.tabs button[aria-current=page]{background:var(--blue);color:#fff}
