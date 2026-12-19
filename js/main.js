@@ -37,7 +37,12 @@ document.addEventListener('click', e => {
   else if (a === 'paybill') {
     const mk = ui.month;
     if (d.kind === 'fixed') { const f = S.fixed.find(x => x.id === d.id); if (!f) return; f.paid = [...f.paid.filter(m => m !== mk), mk]; save(); render(); toast(`${f.name} er merket som betalt`, () => { f.paid = f.paid.filter(m => m !== mk); save(); render(); }); }
-    else { const l = S.loans.find(x => x.id === d.id); if (!l) return; const p = { id: uid(), loanId: l.id, payer: l.payFrom, date: mk === curMonth() ? today() : `${mk}-${pad(Math.min(l.due || 1, daysIn(mk)))}`, amount: l.monthly, interest: Math.round(remaining(l) * l.rate / 1200) };
+    else { const l = S.loans.find(x => x.id === d.id); if (!l) return;
+      if (l.est) { // beløpet varierer: spør hva som faktisk ble betalt
+        openForm('payment', null, { loanId: l.id, payer: l.payFrom, date: mk === curMonth() ? today() : `${mk}-${pad(Math.min(l.due || 1, daysIn(mk)))}`, amount: loanEst(l) || '', interest: Math.round(remaining(l) * l.rate / 1200) });
+        setTimeout(() => { const a = $('#f_amount'); if (a) { a.focus({ preventScroll: true }); a.select(); } }, 120);
+        return; }
+      const p = { id: uid(), loanId: l.id, payer: l.payFrom, date: mk === curMonth() ? today() : `${mk}-${pad(Math.min(l.due || 1, daysIn(mk)))}`, amount: l.monthly, interest: Math.round(remaining(l) * l.rate / 1200) };
       S.payments.push(p); save(); render(); toast('Innbetaling registrert', () => { S.payments = S.payments.filter(x => x.id !== p.id); save(); render(); }); }
   }
   else if (a === 'equalize') openForm('transfer', null, { owner: d.o, amount: Number(d.amt), name: 'Utjevning' });
@@ -131,9 +136,10 @@ document.addEventListener('click', e => {
   }
   else if (a === 'payAll') {
     const mk = ui.month, date = mk === curMonth() ? today() : mk + '-20';
-    const todo = filt(S.loans).filter(l => remaining(l) > 0 && !S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)));
-    if (!todo.length) { toast('Alle terminer for ' + monthName(mk) + ' er registrert'); return; }
-    confirmSheet('Registrere terminer?', `Legger inn ${todo.length} innbetaling${todo.length > 1 ? 'er' : ''} for ${monthName(mk)} med terminbeløpet og anslåtte renter. Du kan endre hver enkelt etterpå.`, 'Registrer', () => {
+    const open = filt(S.loans).filter(l => remaining(l) > 0 && !S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)));
+    const todo = open.filter(l => !l.est), varies = open.length - todo.length; // lån med varierende beløp registreres ett og ett
+    if (!todo.length) { toast(varies ? 'Lån med varierende beløp registreres ett og ett' : 'Alle terminer for ' + monthName(mk) + ' er registrert'); return; }
+    confirmSheet('Registrere terminer?', `Legger inn ${todo.length} innbetaling${todo.length > 1 ? 'er' : ''} for ${monthName(mk)} med terminbeløpet og anslåtte renter. Du kan endre hver enkelt etterpå.${varies ? ` ${varies} lån med varierende beløp er ikke med, de registrerer du ett og ett.` : ''}`, 'Registrer', () => {
       const added = todo.map(l => ({ id: uid(), loanId: l.id, payer: l.payFrom, date, amount: l.monthly, interest: Math.round(remaining(l) * l.rate / 1200) }));
       S.payments.push(...added); save(); render();
       toast(`${added.length} innbetaling${added.length > 1 ? 'er' : ''} registrert`, () => { const ids = new Set(added.map(x => x.id)); S.payments = S.payments.filter(p => !ids.has(p.id)); save(); render(); });

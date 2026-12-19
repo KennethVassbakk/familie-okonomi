@@ -22,13 +22,20 @@ function goalText(sv) {
   return t;
 }
 const isLent = l => l.kind === 'private' && l.dir === 'lent';
-const loanMonthly = l => !isLent(l) && remaining(l) > 0 ? l.monthly : 0;
+// Varierer beløpet, er estimatet snittet av de tre siste månedene med innbetalinger. Uten innbetalinger brukes beløpet som er skrevet inn.
+function loanEst(l) {
+  if (!l.est) return l.monthly;
+  const bym = {}; S.payments.forEach(p => { if (p.loanId === l.id) bym[p.date.slice(0,7)] = (bym[p.date.slice(0,7)] || 0) + p.amount; });
+  const last = Object.keys(bym).sort().slice(-3);
+  return last.length ? Math.round(last.reduce((s,m) => s + bym[m], 0) / last.length) : l.monthly;
+}
+const loanMonthly = l => !isLent(l) && remaining(l) > 0 ? loanEst(l) : 0;
 function payoff(l) {
   const r = remaining(l); if (r <= 0) return { done: true };
   const since = addMonth(curMonth(), -6);
   const recent = S.payments.filter(p => p.loanId === l.id && p.date.slice(0,7) >= since);
   const months = new Set(recent.map(p => p.date.slice(0,7))).size;
-  let pace = months ? recent.reduce((s,p) => s + p.amount, 0) / months : l.monthly, src = months ? 'snitt' : 'termin';
+  let pace = months ? recent.reduce((s,p) => s + p.amount, 0) / months : loanEst(l), src = months ? 'snitt' : 'termin';
   if (!(pace > 0)) return null;
   const i = l.rate / 1200; let mo;
   if (i > 0) { if (pace <= r * i) return { never: true, pace, src }; mo = Math.ceil(-Math.log(1 - i * r / pace) / Math.log(1 + i)); }
@@ -148,7 +155,7 @@ function bills(mk, scope) {
   });
   S.loans.forEach(l => {
     if (!l.due || isLent(l) || remaining(l) <= 0 || !part(l.owner, scope, mk)) return;
-    out.push({ kind: 'loan', it: l, day: Math.min(l.due, dim), amount: l.monthly, paid: S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)) });
+    out.push({ kind: 'loan', it: l, day: Math.min(l.due, dim), amount: loanEst(l), est: !!l.est, paid: S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)) });
   });
   return out.sort((a,b) => a.day - b.day);
 }
