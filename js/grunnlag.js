@@ -18,9 +18,9 @@ const monthName = k => { const [y,m] = k.split('-').map(Number); return new Date
 const dateLabel = d => { if (!d) return ''; const [y,m,dd] = d.split('-').map(Number); return new Date(y,m-1,dd).toLocaleDateString('nb-NO',{day:'numeric',month:'short'}); };
 
 const FREQ = { m:{l:'Månedlig',f:1}, q:{l:'Kvartalsvis',f:1/3}, y:{l:'Årlig',f:1/12}, w:{l:'Ukentlig',f:52/12}, once:{l:'Engangsbeløp',f:0} };
-const CATS = ['Bolig','Strøm','Mat','Transport','Barn','Forsikring','Abonnement','Helse','Fritid','Klær','Annet'];
+const CATS = ['Bolig','Strøm','Mat','Transport','Barn','Forsikring','Abonnement','Helse','Fritid','Klær','Kredittkort','Annet'];
 const SAVETYPES = ['Sparekonto','Buffer','BSU','Fond og aksjer','Barnesparing','Pensjon / IPS','Annet'];
-const CATCOL = {Bolig:'#007aff',Strøm:'#ff9f0a',Mat:'#34c759',Transport:'#5856d6',Barn:'#ff2d55',Forsikring:'#5ac8fa',Abonnement:'#af52de',Helse:'#ff3b30',Fritid:'#30b0c7',Klær:'#a2845e',Sparing:'#00c7be',Annet:'#8e8e93',Lån:'#636366'};
+const CATCOL = {Bolig:'#007aff',Strøm:'#ff9f0a',Mat:'#34c759',Transport:'#5856d6',Barn:'#ff2d55',Forsikring:'#5ac8fa',Abonnement:'#af52de',Helse:'#ff3b30',Fritid:'#30b0c7',Klær:'#a2845e',Kredittkort:'#bf5af2',Sparing:'#00c7be',Annet:'#8e8e93',Lån:'#636366'};
 const LOANTYPES = ['Boliglån','Billån','Studielån','Forbrukslån','Kredittkort','Annet'];
 const INCATS = ['Lønn','Barnebidrag','Barnetrygd','Kontantstøtte','NAV-ytelse','Utleie','Bonus','Feriepenger','Gave','Annet'];
 const INCOL = {Lønn:'#007aff',Barnebidrag:'#ff2d55',Barnetrygd:'#ff9f0a',Kontantstøtte:'#ffcc00',['NAV-ytelse']:'#5856d6',Utleie:'#34c759',Bonus:'#00c7be',Feriepenger:'#30b0c7',Gave:'#af52de',Annet:'#8e8e93'};

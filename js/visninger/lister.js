@@ -58,7 +58,7 @@ function vForbruk() {
   days.forEach(d => {
     const g = list.filter(e => e.date === d);
     h += `<div class="lh"><span>${cap(new Date(d + 'T12:00').toLocaleDateString('nb-NO', q && !d.startsWith(curMonth().slice(0,4)) ? {day:'numeric',month:'long',year:'numeric'} : {weekday:'long',day:'numeric',month:'long'}))}</span><span class="num">${kr(g.reduce((s,e) => s + e.amount, 0))}</span></div><div class="list">` +
-      g.map(e => row('expense', e, e.name, [e.category, ownerName(e.owner) + (isFelles(e.owner) && e.payer !== 'f' ? ` (fra ${payerName(e.payer)})` : ''), e.kid !== '' ? kidName(e.kid) : '', e.by && e.by !== me() && byName(e.by) ? 'lagt inn av ' + byName(e.by) : ''].filter(Boolean).join(' · '), kr(e.amount), '', e.category[0], CATCOL[e.category] || '#8e8e93')).join('') + '</div>';
+      g.map(e => row('expense', e, e.name, [e.bill === 'open' ? 'regning, ikke betalt' : e.bill ? 'regning, betalt' : '', e.category, ownerName(e.owner) + (isFelles(e.owner) && e.payer !== 'f' ? ` (fra ${payerName(e.payer)})` : ''), e.kid !== '' ? kidName(e.kid) : '', e.by && e.by !== me() && byName(e.by) ? 'lagt inn av ' + byName(e.by) : ''].filter(Boolean).join(' · '), kr(e.amount), '', e.category[0], CATCOL[e.category] || '#8e8e93')).join('') + '</div>';
   });
   return h;
 }

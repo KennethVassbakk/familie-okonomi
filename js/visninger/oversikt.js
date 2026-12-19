@@ -3,6 +3,7 @@ function vOversikt() {
   const mk = ui.month, c = calc(mk, ui.scope);
   const tot = Math.max(c.inc, c.out + Math.max(0, c.save) + c.tout, 1);
   const seg = [['Faste', c.fix, 'var(--s1)'], ['Lån', c.loan, 'var(--s2)'], ['Forbruk', c.vari, 'var(--s3)'], ['Sparing', c.save, 'var(--s4)'], ...(isAdult(ui.scope) ? [['Til felles', c.tout, 'var(--ink3)']] : [])];
+  const pctOf = v => { const base = c.inc > 0 ? c.inc : tot; return base > 0 && v > 0 ? `<span class="pct">${Math.round(v / base * 100)} %</span>` : ''; };
   const who = ui.scope === 'all' ? 'dere' : ui.scope === 'f' ? 'felleskassen' : esc(ownerName(ui.scope));
   const cats = Object.entries(c.cats).filter(([k]) => k !== 'Lån').sort((a,b) => b[1] - a[1]);
   const cmax = cats[0]?.[1] || 1;
@@ -20,12 +21,12 @@ function vOversikt() {
     <div class="big num ${c.left < 0 ? 'neg' : ''}">${kr(c.left)}</div>
     <div class="muted small" style="margin-top:6px">${isAdult(ui.scope) ? `Inntekt ${kr(c.inc)}. Til felles ${kr(c.tout)}${c.tout ? ` (${Math.round(c.toutPct * 100)} % av det dere har satt inn til felles).` : '. Registrer overføringene til felleskontoen under Bidrag.'}` : ui.scope === 'f' ? `Inn til felleskassen: ${kr(c.inc)}${c.tin ? `, av det ${kr(c.tin)} i bidrag fra dere` : ''}${c.own ? ` og ${kr(c.own)} i felles inntekt` : ''}.${c.tin ? '' : ' Registrer overføringer til felleskontoen under Bidrag.'}` : c.inc ? `Av inntekten på ${kr(c.inc)} går ${Math.round(c.out / c.inc * 100)} % til utgifter og ${Math.round(c.save / c.inc * 100)} % til sparing` : 'Legg inn inntekt for å se hvor mye som blir igjen'}</div></div>
     <div class="meter" role="img" aria-label="Fordeling av inntekt">${seg.map(([l,v,col]) => v > 0 ? `<i style="width:${v / tot * 100}%;background:${col}" title="${l}: ${kr(v)}"></i>` : '').join('')}</div>
-    <div class="legend">${seg.map(([l,v,col]) => `<span><i class="dot" style="background:${col}"></i>${l} <b class="num">${kr(v)}</b></span>`).join('')}<span><i class="dot" style="background:var(--fill2)"></i>Til overs <b class="num">${kr(Math.max(0,c.left))}</b></span></div>
+    <div class="legend">${seg.map(([l,v,col]) => `<span><i class="dot" style="background:${col}"></i>${l} <b class="num">${kr(v)}</b>${pctOf(v)}</span>`).join('')}<span><i class="dot" style="background:var(--fill2)"></i>Til overs <b class="num">${kr(Math.max(0,c.left))}</b>${pctOf(Math.max(0,c.left))}</span></div>
   </section>
   ${billsCard(mk)}
   <div class="kpis">
     ${[ui.scope === 'f' ? ['bidrag','Inn',c.inc] : ['inntekt','Inntekt',c.inc],['faste','Faste utgifter',c.fix],['lan','Lån',c.loan],['forbruk','Forbruk',c.vari],['sparing','Sparing',c.save]].map(([t,l,v]) =>
-      `<button class="kpi" data-tab="${t}"><span>${l}<i class="chev">${I.chev}</i></span><b class="num">${kr(v)}</b></button>`).join('')}
+      `<button class="kpi" data-tab="${t}"><span>${l}<i class="chev">${I.chev}</i></span><b class="num">${kr(v)}</b>${t === 'inntekt' || t === 'bidrag' ? '<small>&nbsp;</small>' : `<small class="muted num">${pctOf(v) ? pctOf(v).replace(/<[^>]+>/g, '') + (c.inc > 0 ? ' av inntekten' : '') : '&nbsp;'}</small>`}</button>`).join('')}
   </div>
   <div class="grid g2">
     <section class="card"><h2>Utgifter per kategori <small>uten lån</small></h2>
