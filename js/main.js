@@ -1,0 +1,187 @@
+/* ---------- Hendelser ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,[data-act]'); if (!t) return;
+  const d = t.dataset;
+  if (d.nav || d.tab) {
+    if ($('#scrim')) closeSheet();
+    const t = d.nav ? (SUBS[d.nav] ? ui.last[d.nav] : d.nav) : d.tab;
+    if (SUBS[GROUP[t]]) ui.last[GROUP[t]] = t;
+    if (t !== 'rapport') ui.rcat = '';
+    ui.tab = t; ui.cat = ''; try { sessionStorage.setItem('fo.tab', ui.tab); } catch {} render(); window.scrollTo(0,0); return; }
+  if (d.more) { ui.open[d.more] = !ui.open[d.more]; render(); return; }
+  if (d.budget) { openBudget(d.budget); return; }
+  if (d.rper) { ui.rper = Number(d.rper); render(); return; }
+  if (d.rcat != null) { ui.rcat = d.rcat; render(); window.scrollTo(0,0); return; }
+  if (d.ystep) { ui.year += Number(d.ystep); render(); return; }
+  if (d.impown) { ui.imp.owner = d.impown; render(); return; }
+  if (d.scope) { ui.scope = d.scope; render(); return; }
+  if (d.mstep) { ui.month = addMonth(ui.month, Number(d.mstep)); ui.cat = ''; render(); return; }
+  if (d.cat != null && t.closest('.chips')) { ui.cat = d.cat; render(); return; }
+  if (d.add) { if (d.add === 'choose') chooser(); else if (d.add === 'split') openSplit(d.kid); else openForm(d.add); return; }
+  if (d.edit) { openForm(d.edit, d.id); return; }
+  if (d.own) { t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); sheetState.v[d.key || 'owner'] = d.own; refreshVis(); return; }
+  if (d.bper) { ui.bper = d.bper; render(); return; }
+  if (d.split) { S.settings.split = d.split; save(); render(); return; }
+  const a = d.act; if (!a) return;
+  if (a === 'close') tryClose();
+  else if (a === 'discardYes') closeSheet();
+  else if (a === 'discardNo') t.closest('.discard')?.remove();
+  else if (a === 'spEven') sheetState?.split?.fillEven();
+  else if (a === 'spLast') sheetState?.split?.fillLast();
+  else if (a === 'spNewAcc') { const kid = sheetState?.split?.kid; closeSheet(); setTimeout(() => openForm('saving', null, { owner: kid, type: 'Barnesparing' }), 220); }
+  else if (a === 'today') { ui.month = curMonth(); render(); }
+  else if (a === 'rmBudget') { delete S.settings.budgets[sheetState.budget]; save(); closeSheet(); render(); toast('Budsjettet er fjernet'); }
+  else if (a === 'suggestBudget') {
+    const old = { ...S.settings.budgets }; let cnt = 0;
+    CATS.forEach(k => { const avg = [1,2,3].map(i => calc(addMonth(curMonth(), -i), 'all').cats[k] || 0).reduce((s,v) => s + v, 0) / 3; if (avg > 0) { S.settings.budgets[k] = Math.ceil(avg / 500) * 500; cnt++; } });
+    save(); render(); toast(cnt ? `Budsjett foreslått for ${cnt} kategorier` : 'For lite historikk til å foreslå', cnt ? () => { S.settings.budgets = old; save(); render(); } : null);
+  }
+  else if (a === 'clearBudget') { const old = { ...S.settings.budgets }; S.settings.budgets = {}; save(); render(); toast('Alle budsjetter er fjernet', () => { S.settings.budgets = old; save(); render(); }); }
+  else if (a === 'paybill') {
+    const mk = ui.month;
+    if (d.kind === 'fixed') { const f = S.fixed.find(x => x.id === d.id); if (!f) return; f.paid = [...f.paid.filter(m => m !== mk), mk]; save(); render(); toast(`${f.name} er merket som betalt`, () => { f.paid = f.paid.filter(m => m !== mk); save(); render(); }); }
+    else { const l = S.loans.find(x => x.id === d.id); if (!l) return; const p = { id: uid(), loanId: l.id, payer: l.payFrom, date: mk === curMonth() ? today() : `${mk}-${pad(Math.min(l.due || 1, daysIn(mk)))}`, amount: l.monthly, interest: Math.round(remaining(l) * l.rate / 1200) };
+      S.payments.push(p); save(); render(); toast('Innbetaling registrert', () => { S.payments = S.payments.filter(x => x.id !== p.id); save(); render(); }); }
+  }
+  else if (a === 'equalize') openForm('transfer', null, { owner: d.o, amount: Number(d.amt), name: 'Utjevning' });
+  else if (a === 'resetRules') { S.settings.rules = {}; save(); render(); toast('Importreglene er nullstilt'); }
+  else if (a === 'impPaste') { const t = $('#impText')?.value || ''; if (t.trim()) { impSetup(t); render(); } }
+  else if (a === 'impReset') { ui.imp = null; render(); }
+  else if (a === 'impDo') {
+    const I_ = ui.imp, on = I_.txs.filter(t => t.on); if (!on.length) return;
+    const owner = I_.owner, added = on.map(t => ({ id: uid(), name: t.name, amount: t.amount, date: t.date, category: t.cat, owner: isAcct(owner) ? 'f' : owner, payer: isAcct(owner) ? owner : 'f', kid: '', ref: t.ref }));
+    on.forEach(t => { if (t.cat !== t.guess) S.settings.rules[ruleKey(t.raw)] = t.cat; });
+    S.expenses.push(...added); S.sample = false; save(); ui.imp = null; ui.tab = 'forbruk'; ui.month = added.map(x => x.date).sort().pop().slice(0,7); render();
+    toast(`${added.length} kjøp importert`, () => { const ids = new Set(added.map(x => x.id)); S.expenses = S.expenses.filter(e => !ids.has(e.id)); save(); render(); });
+  }
+  else if (a === 'confirmYes') { const fn = sheetState?.confirm; closeSheet(); fn && fn(); }
+  else if (a === 'delete') {
+    const { type, id } = sheetState; const sc = SCHEMA[type]; const coll = S[sc.coll]; const i = coll.findIndex(x => x.id === id); const [gone] = coll.splice(i, 1);
+    let goneP = [];
+    let goneT = [];
+    if (type === 'loan') { goneP = S.payments.filter(p => p.loanId === id); S.payments = S.payments.filter(p => p.loanId !== id); }
+    if (type === 'saving') { goneT = S.savingtx.filter(t => t.savingId === id); S.savingtx = S.savingtx.filter(t => t.savingId !== id); }
+    save(); closeSheet(); render();
+    toast(`${cap(sc.t)} slettet`, () => { coll.splice(i, 0, gone); S.payments.push(...goneP); S.savingtx.push(...goneT); save(); render(); });
+  }
+  else if (a === 'setMe') { try { localStorage.setItem(ME_KEY, d.id); } catch {} render(); toast('Denne enheten er satt til ' + byName(d.id)); }
+  else if (a === 'clearSample') {
+    const old = JSON.stringify(S);
+    const { syncUrl, syncToken, autoSync, lastBackup } = S.settings;
+    S = normalize({ deleted: S.deleted, settings: { syncUrl, syncToken, autoSync, lastBackup, people: [{ id: 'a', name: 'Voksen 1', role: 'adult' }, { id: 'b', name: 'Voksen 2', role: 'adult' }] } }); save(); render();
+    toast('Eksempeldata fjernet', () => { S = normalize(JSON.parse(old)); save(); render(); });
+  }
+  else if (a === 'wipe') confirmSheet('Slette data på denne enheten?', 'Inntekter, utgifter, lån, sparing, kontoer og budsjett på denne enheten slettes, og synk kobles fra. Regnearket i Google Sheets røres ikke. Personene beholdes.', 'Slett', () => {
+    const old = JSON.stringify(S);
+    clearTimeout(syncTimer); S.settings.syncUrl = ''; S.settings.syncToken = '';
+    COLLS.forEach(k => S[k] = []); S.settings.budgets = {}; S.settings.giftSplit = {}; S.settings.accounts = [{ id: 'f', name: 'Felleskonto', start: 0, startDate: '', checks: [] }]; S.sample = false;
+    S.deleted = {}; buildSnap();  // ingen slettemerker, så en senere tilkobling aldri sletter noe i regnearket
+    save(true); render();
+    toast('Data på denne enheten er slettet', () => { S = normalize(JSON.parse(old)); buildSnap(); save(true); render(); });
+  });
+  else if (a === 'addPerson') { const role = d.role, cnt = people().filter(p => p.role === role).length + 1; const id = uid(); S.settings.people.push({ id, name: (role === 'adult' ? 'Voksen ' : 'Barn ') + cnt, role }); save(); render(); setTimeout(() => { const el = document.getElementById('pn_' + id); el?.focus(); el?.select(); }, 30); }
+  else if (a === 'acctStart') openAcctSheet(d.id, 'start');
+  else if (a === 'acctMove') openForm('transfer', null, { owner: d.id, to: accts().find(x => x.id !== d.id).id, name: '' });
+  else if (a === 'acctCheck') openAcctSheet(d.id, 'check');
+  else if (a === 'addAcct') { const id = uid(); S.settings.accounts.push({ id, name: 'Ny konto', start: 0, startDate: '', checks: [] }); save(); render(); setTimeout(() => { const el = document.getElementById('an_' + id); el?.focus(); el?.select(); }, 30); }
+  else if (a === 'rmAcct') {
+    const id = d.id, ac = accts().find(x => x.id === id); if (!ac || id === 'f') return;
+    const refs = COLLS.reduce((s,k) => s + S[k].filter(x => x.payer === id || x.to === id || x.payFrom === id || (k === 'transfers' && x.owner === id)).length, 0);
+    const doIt = () => { const old = JSON.stringify(S);
+      COLLS.forEach(k => S[k].forEach(x => { if (x.payer === id) x.payer = 'f'; if (x.to === id) x.to = 'f'; if (x.payFrom === id) x.payFrom = 'f'; if (k === 'income' && x.to === id) x.to = 'f'; if (k === 'transfers' && x.owner === id) x.owner = 'f'; }));
+      S.transfers = S.transfers.filter(t => t.owner !== t.to);
+      S.settings.accounts = accts().filter(x => x.id !== id); Object.assign(S, normalize(S)); save(); render();
+      toast(`${ac.name} er fjernet`, () => { S = normalize(JSON.parse(old)); save(); render(); }); };
+    if (!refs) doIt(); else confirmSheet(`Fjerne ${ac.name}?`, `${refs} oppføringer bruker ${ac.name}. De flyttes til ${accName('f')}.`, 'Fjern', doIt);
+  }
+  else if (a === 'rmPerson') {
+    const id = d.id, p = pById(id); if (!p) return;
+    if (p.role === 'adult' && adults().length === 1) { toast('Det må være minst én voksen'); return; }
+    const refs = COLLS.reduce((s,k) => s + S[k].filter(x => x.owner === id || x.payer === id || x.kid === id).length, 0);
+    const doIt = () => { const old = JSON.stringify(S);
+      COLLS.forEach(k => S[k].forEach(x => { if (x.owner === id) x.owner = 'f'; if (x.payer === id) x.payer = 'f'; if (x.kid === id) x.kid = ''; }));
+      S.transfers = S.transfers.filter(t => t.owner !== id); S.settings.people = people().filter(x => x.id !== id); delete S.settings.customShares[id];
+      if (ui.scope === id) ui.scope = 'all'; Object.assign(S, normalize(S)); save(); render();
+      toast(`${p.name} er fjernet`, () => { S = normalize(JSON.parse(old)); save(); render(); }); };
+    if (!refs) doIt(); else confirmSheet(`Fjerne ${p.name}?`, `${refs} oppføringer er knyttet til ${p.name}. De flyttes til Felles, og overføringer fra ${p.name} til felleskontoen slettes.`, 'Fjern', doIt);
+  }
+  else if (a === 'pull') pull(true);
+  else if (a === 'push') push(false);
+  else if (a === 'copyScript') navigator.clipboard?.writeText(APPS_SCRIPT).then(() => toast('Koden er kopiert'), () => toast('Marker koden og kopier den manuelt'));
+  else if (a === 'export') {
+    const blob = new Blob([JSON.stringify(payload(), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const el = document.createElement('a'); el.href = url; el.download = `familieokonomi-${today()}.json`; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    S.settings.lastBackup = Date.now(); save(true); render();
+    toast('Sikkerhetskopi lastet ned');
+  }
+  else if (a === 'saveAll') {
+    const mk = ui.month, date = mk === curMonth() ? today() : mk + '-25';
+    const todo = filt(S.savings).filter(sv => sv.monthly > 0 && !S.savingtx.some(t => t.savingId === sv.id && t.date.startsWith(mk)));
+    if (!todo.length) { toast('Månedens sparing er allerede registrert'); return; }
+    confirmSheet('Registrere sparing?', `Legger inn ${todo.length} innskudd for ${monthName(mk)} med planlagt beløp. Du kan endre hvert enkelt etterpå.`, 'Registrer', () => {
+      const added = todo.map(sv => ({ id: uid(), savingId: sv.id, dir: 'in', payer: isAdult(sv.owner) ? sv.owner : 'f', amount: sv.monthly, date, name: '' }));
+      S.savingtx.push(...added); save(); render();
+      toast(`${added.length} innskudd registrert`, () => { const ids = new Set(added.map(x => x.id)); S.savingtx = S.savingtx.filter(t => !ids.has(t.id)); save(); render(); });
+    });
+    $('#scrim .action button').style.color = 'var(--blue)';
+  }
+  else if (a === 'copyTransfers') {
+    const prev = addMonth(ui.month, -1), src = S.transfers.filter(t => t.date.startsWith(prev));
+    if (!src.length) { toast('Ingen overføringer i ' + monthName(prev)); return; }
+    const added = src.map(t => ({ ...t, id: uid(), date: ui.month + t.date.slice(7) }));
+    S.transfers.push(...added); save(); render();
+    toast(`${added.length} overføringer kopiert`, () => { const ids = new Set(added.map(x => x.id)); S.transfers = S.transfers.filter(t => !ids.has(t.id)); save(); render(); });
+  }
+  else if (a === 'payAll') {
+    const mk = ui.month, date = mk === curMonth() ? today() : mk + '-20';
+    const todo = filt(S.loans).filter(l => remaining(l) > 0 && !S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)));
+    if (!todo.length) { toast('Alle terminer for ' + monthName(mk) + ' er registrert'); return; }
+    confirmSheet('Registrere terminer?', `Legger inn ${todo.length} innbetaling${todo.length > 1 ? 'er' : ''} for ${monthName(mk)} med terminbeløpet og anslåtte renter. Du kan endre hver enkelt etterpå.`, 'Registrer', () => {
+      const added = todo.map(l => ({ id: uid(), loanId: l.id, payer: l.payFrom, date, amount: l.monthly, interest: Math.round(remaining(l) * l.rate / 1200) }));
+      S.payments.push(...added); save(); render();
+      toast(`${added.length} innbetaling${added.length > 1 ? 'er' : ''} registrert`, () => { const ids = new Set(added.map(x => x.id)); S.payments = S.payments.filter(p => !ids.has(p.id)); save(); render(); });
+    });
+    $('#scrim .action button').style.color = 'var(--blue)';
+  }
+});
+
+document.addEventListener('input', e => {
+  const id = e.target.id;
+  if (id === 'q') { ui.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); return; }
+  if (e.target.dataset.pshare) { S.settings.customShares[e.target.dataset.pshare] = n(e.target.value); save(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target, st = S.settings;
+  if (t.dataset.aname) { const ac = accts().find(x => x.id === t.dataset.aname); if (ac) { ac.name = t.value.trim() || ac.name; save(); render(); } }
+  else if (t.dataset.pname) { const p = pById(t.dataset.pname); if (p) { p.name = t.value.trim() || p.name; save(); render(); } }
+  else if (t.dataset.prole) { const p = pById(t.dataset.prole); if (!p) return;
+    if (p.role === 'adult' && t.value === 'child' && adults().length === 1) { toast('Det må være minst én voksen'); render(); return; }
+    if (t.value === 'child' && S.transfers.some(x => x.owner === p.id)) { toast(`${p.name} har overføringer til felleskontoen. Slett dem først.`); render(); return; }
+    p.role = t.value; if (ui.scope === p.id) ui.scope = 'all'; Object.assign(S, normalize(S)); save(); render(); }
+  else if (t.dataset.pshare) { render(); }
+  else if (t.id === 'setUrl') { st.syncUrl = t.value.trim(); save(true); if (st.syncUrl) setSync('', 'Klar. Trykk Lagre eller Hent.'); }
+  else if (t.id === 'setTok') { st.syncToken = t.value; save(true); }
+  else if (t.id === 'setAuto') { st.autoSync = t.checked; save(true); }
+  else if (t.id === 'impFile' && t.files[0]) {
+    t.files[0].arrayBuffer().then(buf => { let txt; try { txt = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { txt = new TextDecoder('windows-1252').decode(buf); } impSetup(txt); render(); }).catch(() => toast('Filen kunne ikke leses'));
+  }
+  else if (t.dataset.map) { ui.imp.map[t.dataset.map] = Number(t.value); impBuild(); render(); }
+  else if (t.id === 'impNeg') { ui.imp.negExp = t.value === '1'; impBuild(); render(); }
+  else if (t.id === 'impHeader') { ui.imp.header = t.checked; impBuild(); render(); }
+  else if (t.dataset.impchk != null) { ui.imp.txs[Number(t.dataset.impchk)].on = t.checked; const on = ui.imp.txs.filter(x => x.on); const b = document.querySelector('[data-act=impDo]'); if (b) { b.textContent = `Importer ${on.length} kjøp`; b.disabled = !on.length; } }
+  else if (t.dataset.impcat != null) { ui.imp.txs[Number(t.dataset.impcat)].cat = t.value; }
+  else if (t.id === 'importFile' && t.files[0]) {
+    const old = JSON.stringify(S);
+    t.files[0].text().then(txt => {
+      const d = JSON.parse(txt); const keep = { syncUrl: st.syncUrl, syncToken: st.syncToken, autoSync: st.autoSync };
+      S = normalize({ ...d, settings: { ...d.settings, ...keep }, sample: false }); save(); render();
+      toast('Sikkerhetskopi importert', () => { S = normalize(JSON.parse(old)); save(); render(); });
+    }).catch(() => toast('Filen kunne ikke leses'));
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') tryClose(); });
+window.addEventListener('storage', e => { if (e.key === KEY) { S = load() || S; render(); } });
+
+render();
+if (S.settings.syncUrl) pull(false);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.settings.syncUrl && !$('#scrim')) pull(false); });

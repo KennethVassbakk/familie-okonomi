@@ -1,10 +1,12 @@
 import asyncio
 from playwright.async_api import async_playwright
+from pathlib import Path
+APP = (Path(__file__).resolve().parent.parent / 'index.html').as_uri()
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(); pg = await b.new_page(viewport={'width':390,'height':844}, device_scale_factor=2)
         errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto('file:///home/claude/familieokonomi.html'); await pg.wait_for_timeout(300)
+        await pg.goto(APP); await pg.wait_for_timeout(300)
         go = lambda t: pg.evaluate("t=>{const b=document.createElement('button');b.dataset.tab=t;document.body.appendChild(b);b.click();b.remove()}", t)
         bal = lambda: pg.evaluate("()=>[...document.querySelectorAll('.card .num')].filter(e=>/kr$/.test(e.textContent)&&e.style.fontSize==='30px').map(e=>e.textContent)")
         await go('kontoer'); await pg.wait_for_timeout(200)

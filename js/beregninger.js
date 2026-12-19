@@ -1,0 +1,159 @@
+/* ---------- Beregninger ---------- */
+const active = (it, mk) => (!it.start || it.start.slice(0,7) <= mk) && (!it.end || it.end.slice(0,7) >= mk);
+const perMonth = (it, mk) => it.freq === 'once' ? (String(it.date).startsWith(mk) ? it.amount : 0) : active(it, mk) ? it.amount * (FREQ[it.freq] || FREQ.m).f : 0;
+const periodText = it => { const f = it.start ? monthLabel(it.start.slice(0,7)).toLowerCase() : '', t = it.end ? monthLabel(it.end.slice(0,7)).toLowerCase() : ''; return f && t ? `${f} – ${t}` : f ? `fra ${f}` : t ? `til ${t}` : ''; };
+const remaining = l => Math.max(0, l.balance - S.payments.filter(p => p.loanId === l.id).reduce((s,p) => s + Math.max(0, p.amount - p.interest), 0));
+const sgn = t => t.dir === 'out' ? -t.amount : t.amount;
+const savBal = sv => sv.balance + S.savingtx.filter(t => t.savingId === sv.id).reduce((s,t) => s + sgn(t), 0);
+const saveMonth = (sv, mk) => { const ts = S.savingtx.filter(t => t.savingId === sv.id && t.payer !== 'x' && t.date.startsWith(mk)); return ts.length ? ts.reduce((s,t) => s + sgn(t), 0) : sv.monthly; };
+function savePace(sv) {
+  const since = addMonth(curMonth(), -6), ts = S.savingtx.filter(t => t.savingId === sv.id && t.date.slice(0,7) >= since);  // gaver teller med i tempoet mot målet
+  const ms = new Set(ts.map(t => t.date.slice(0,7))).size;
+  return ms ? { pace: ts.reduce((s,t) => s + sgn(t), 0) / ms, src: 'snitt' } : { pace: sv.monthly, src: 'plan' };
+}
+const monthsBetween = (a, b) => { const [y1,m1] = a.split('-').map(Number), [y2,m2] = b.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); };
+function goalText(sv) {
+  const bal = savBal(sv); if (!sv.goal) return '';
+  if (bal >= sv.goal) return 'Målet er nådd';
+  const left = sv.goal - bal, { pace, src } = savePace(sv), ps = `${kr(pace)}/mnd ${src === 'snitt' ? 'i snitt' : 'som planlagt'}`;
+  let t = pace > 0 ? `Med ${ps} nås målet om ca. ${dur(Math.ceil(left / pace))} (${monthLabel(addMonth(curMonth(), Math.ceil(left / pace))).toLowerCase()})` : 'Sett inn penger eller et planlagt beløp per måned for å få et anslag';
+  if (sv.goalDate) { const ml = Math.max(1, monthsBetween(curMonth(), sv.goalDate.slice(0,7))), need = left / ml;
+    t += `. For å nå målet innen ${monthLabel(sv.goalDate.slice(0,7)).toLowerCase()} trengs ${kr(need)}/mnd${pace >= need ? ', så dere er i rute' : `, ${kr(need - pace)} mer enn i dag`}`; }
+  return t;
+}
+const isLent = l => l.kind === 'private' && l.dir === 'lent';
+const loanMonthly = l => !isLent(l) && remaining(l) > 0 ? l.monthly : 0;
+function payoff(l) {
+  const r = remaining(l); if (r <= 0) return { done: true };
+  const since = addMonth(curMonth(), -6);
+  const recent = S.payments.filter(p => p.loanId === l.id && p.date.slice(0,7) >= since);
+  const months = new Set(recent.map(p => p.date.slice(0,7))).size;
+  let pace = months ? recent.reduce((s,p) => s + p.amount, 0) / months : l.monthly, src = months ? 'snitt' : 'termin';
+  if (!(pace > 0)) return null;
+  const i = l.rate / 1200; let mo;
+  if (i > 0) { if (pace <= r * i) return { never: true, pace, src }; mo = Math.ceil(-Math.log(1 - i * r / pace) / Math.log(1 + i)); }
+  else mo = Math.ceil(r / pace);
+  return { months: mo, pace, src, end: addMonth(curMonth(), mo) };
+}
+const dur = mo => { const y = Math.floor(mo / 12), m = mo % 12; return [y ? `${y} år` : '', m ? `${m} mnd` : ''].filter(Boolean).join(' og ') || 'under 1 mnd'; };
+function payoffText(l) {
+  const p = payoff(l); if (!p) return 'Registrer innbetalinger for å få et anslag';
+  if (p.done) return 'Nedbetalt';
+  const pace = `${kr(p.pace)}/mnd ${p.src === 'snitt' ? 'i snitt' : 'i terminbeløp'}`;
+  if (p.never) return `Med ${pace} dekkes ikke rentene, så lånet blir ikke nedbetalt`;
+  return `Ca. ${dur(p.months)} igjen (${monthLabel(p.end).toLowerCase()}) med ${pace}`;
+}
+const people = () => S.settings.people;
+const adults = () => people().filter(p => p.role === 'adult');
+const children = () => people().filter(p => p.role === 'child');
+const pById = id => people().find(p => p.id === id);
+const isAdult = id => adults().some(p => p.id === id);
+const isChild = id => children().some(p => p.id === id);
+const me = () => { try { const v = localStorage.getItem(ME_KEY); return v && isAdult(v) ? v : ''; } catch { return ''; } };
+const byName = id => pById(id)?.name || '';
+const PCOL = ['var(--s1)','var(--s2)','var(--s4)','#ec4647','#ee7fac','#008a17'];
+let shareMemo = {};
+function shares(mk) {
+  if (shareMemo[mk]) return shareMemo[mk];
+  const A = adults(), st = S.settings, eq = Object.fromEntries(A.map(p => [p.id, 1 / A.length]));
+  let r = eq;
+  if (st.split === 'custom') { const t = A.reduce((s,p) => s + Math.max(0, n(st.customShares[p.id])), 0); if (t > 0) r = Object.fromEntries(A.map(p => [p.id, Math.max(0, n(st.customShares[p.id])) / t])); }
+  else if (st.split === 'income') { const inc = Object.fromEntries(A.map(p => [p.id, S.income.filter(i => incOwner(i) === p.id && i.freq !== 'once').reduce((s,i) => s + perMonth(i, mk), 0)])); const t = Object.values(inc).reduce((a,b) => a + b, 0); if (t > 0) r = Object.fromEntries(A.map(p => [p.id, inc[p.id] / t])); }
+  return shareMemo[mk] = r;
+}
+function part(owner, scope, mk) {
+  if (isChild(owner)) owner = 'f';
+  if (scope === 'all') return 1;
+  if (scope === 'f') return owner === 'f' ? 1 : 0;
+  if (owner === scope) return 1;
+  if (owner === 'f') return shares(mk)[scope] || 0;
+  return 0;
+}
+function calc(mk, scope) {
+  const r = { inc:0, fix:0, loan:0, vari:0, cats:{} };
+  const addCat = (c, v) => { if (v) r.cats[c] = (r.cats[c] || 0) + v; };
+  S.income.forEach(i => r.inc += perMonth(i, mk) * part(incOwner(i), scope, mk));
+  S.fixed.forEach(f => { const v = perMonth(f, mk) * part(f.owner, scope, mk); r.fix += v; addCat(f.category, v); });
+  S.loans.forEach(l => { if (isLent(l)) return; const ps = S.payments.filter(p => p.loanId === l.id && p.date.startsWith(mk)); const v = (ps.length ? ps.reduce((s,p) => s + p.amount, 0) : loanMonthly(l)) * part(l.owner, scope, mk); r.loan += v; addCat('Lån', v); });
+  S.expenses.forEach(e => { if (e.date.startsWith(mk)) { const v = e.amount * part(e.owner, scope, mk); r.vari += v; addCat(e.category, v); } });
+  r.save = 0; S.savings.forEach(sv => r.save += saveMonth(sv, mk) * part(sv.owner, scope, mk));
+  r.out = r.fix + r.loan + r.vari; r.left = r.inc - r.out - r.save;
+  return r;
+}
+const ownerName = o => o === 'f' ? 'Felles' : pById(o)?.name || 'Ukjent';
+const ownerCol = o => { if (o === 'f') return 'var(--s3)'; const i = adults().findIndex(p => p.id === o); return i >= 0 ? PCOL[i % PCOL.length] : '#f2a600'; };
+const kidName = k => k === 'both' ? 'Alle barna' : pById(k)?.name ?? '';
+const isFelles = o => o === 'f' || isChild(o);
+const accts = () => S.settings.accounts;
+const isAcct = id => accts().some(a => a.id === id);
+const accName = id => accts().find(a => a.id === id)?.name || 'Felleskonto';
+const payerName = id => id === 'x' ? 'Gave' : isAcct(id) ? accName(id) : ownerName(id);
+const incOwner = i => i.to ? 'f' : i.owner;
+const incAcct = i => i.to || (isAdult(i.owner) ? '' : 'f');
+function acctBal(id, upto) {
+  const a = accts().find(x => x.id === id); if (!a || !a.startDate) return null;
+  upto = upto || today(); const sd = a.startDate, inR = d => d > sd && d <= upto; let b = a.start;
+  const months = []; for (let m = sd.slice(0,7); m <= upto.slice(0,7); m = addMonth(m, 1)) months.push(m);
+  const occ = (it, m, day) => { const d = `${m}-${pad(Math.min(day || 1, daysIn(m)))}`; return inR(d) || (it.paid && it.paid.includes(m) && d > sd); };
+  const recur = (it, m) => { const mo = Number(m.slice(5)); if (it.freq !== 'once' && !active(it, m)) return 0;
+    if (it.freq === 'once') return String(it.date).startsWith(m) && inR(it.date) ? it.amount : 0;
+    if ((it.freq === 'y' || it.freq === 'q') && it.dueMonth) { const hit = it.freq === 'y' ? it.dueMonth === mo : ((mo - it.dueMonth) % 3 + 3) % 3 === 0; return hit && occ(it, m, it.due) ? it.amount : 0; }
+    return occ(it, m, it.due) ? perMonth(it, m) : 0; };
+  months.forEach(m => {
+    S.income.forEach(i => { if ((incAcct(i) || '') === id) b += recur(i, m); });
+    S.fixed.forEach(f => { if (isFelles(f.owner) && f.payer === id) b -= recur(f, m); });
+  });
+  S.transfers.forEach(t => { if (!inR(t.date)) return; if (t.to === id) b += t.amount; if (t.owner === id) b -= t.amount; });
+  S.expenses.forEach(e => { if (e.payer === id && isFelles(e.owner) && inR(e.date)) b -= e.amount; });
+  S.payments.forEach(p => { if (p.payer === id && inR(p.date)) b -= p.amount; });
+  S.savingtx.forEach(t => { if (t.payer === id && t.dir === 'in' && inR(t.date)) b -= t.amount; });
+  a.checks.forEach(c => { if (inR(c.date)) b += c.diff; });
+  return b;
+}
+function acctSplit(acc, upto) {
+  const from = addMonth(upto.slice(0,7), -11) + '-01', sums = {};
+  S.transfers.forEach(t => { if (t.to === acc && isAdult(t.owner) && t.date >= from && t.date <= upto) sums[t.owner] = (sums[t.owner] || 0) + t.amount; });
+  const tot = Object.values(sums).reduce((a,b) => a + b, 0);
+  return tot ? Object.fromEntries(Object.entries(sums).map(([k,v]) => [k, v / tot])) : null;
+}
+function loanPaidBy(l) {
+  const by = {}, add = (k, v) => by[k] = (by[k] || 0) + v; let total = 0;
+  S.payments.filter(p => p.loanId === l.id).forEach(p => { total += p.amount;
+    if (isAdult(p.payer)) add(p.payer, p.amount);
+    else { const sp = acctSplit(p.payer, p.date); if (sp) Object.entries(sp).forEach(([k, f]) => add(k, p.amount * f)); else add('?', p.amount); } });
+  return { by, total };
+}
+const payerOpts = () => [...adults().map(p => [p.id, p.name]), ...accts().map(a => [a.id, a.name])];
+const daysIn = mk => { const [y,m] = mk.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+const remainingAt = (l, date) => Math.max(0, l.balance - S.payments.filter(p => p.loanId === l.id && p.date <= date).reduce((s,p) => s + Math.max(0, p.amount - p.interest), 0));
+const savBalAt = (sv, date) => sv.balance + S.savingtx.filter(t => t.savingId === sv.id && t.date <= date).reduce((s,t) => s + sgn(t), 0);
+function netWorth(scope, mk) {
+  const P = o => part(o, scope, mk);
+  const assets = S.assets.reduce((s,a) => s + a.value * P(a.owner), 0);
+  const saving = S.savings.reduce((s,x) => s + savBal(x) * P(x.owner), 0);
+  const lent = S.loans.filter(isLent).reduce((s,l) => s + remaining(l) * P(l.owner), 0);
+  const debt = S.loans.filter(l => !isLent(l)).reduce((s,l) => s + remaining(l) * P(l.owner), 0);
+  const cash = accts().reduce((s,a) => { const v = acctBal(a.id); return s + (v === null ? 0 : v * P('f')); }, 0);
+  const homeV = S.assets.filter(a => a.type === 'Bolig' || a.type === 'Hytte').reduce((s,a) => s + a.value * P(a.owner), 0);
+  const homeD = S.loans.filter(l => !isLent(l) && l.kind === 'bank' && l.type === 'Boliglån').reduce((s,l) => s + remaining(l) * P(l.owner), 0);
+  return { assets, saving, lent, debt, cash, net: assets + saving + lent + cash - debt, ltv: homeV && homeD ? homeD / homeV : null };
+}
+function bills(mk, scope) {
+  const out = [], dim = daysIn(mk), mo = Number(mk.slice(5));
+  S.fixed.forEach(f => {
+    if (!f.due || f.freq === 'w' || !active(f, mk) || !part(f.owner, scope, mk)) return;
+    if (f.freq === 'y' && f.dueMonth !== mo) return;
+    if (f.freq === 'q' && (!f.dueMonth || ((mo - f.dueMonth) % 3 + 3) % 3 !== 0)) return;
+    out.push({ kind: 'fixed', it: f, day: Math.min(f.due, dim), amount: f.amount, paid: f.paid.includes(mk) });
+  });
+  S.loans.forEach(l => {
+    if (!l.due || isLent(l) || remaining(l) <= 0 || !part(l.owner, scope, mk)) return;
+    out.push({ kind: 'loan', it: l, day: Math.min(l.due, dim), amount: l.monthly, paid: S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)) });
+  });
+  return out.sort((a,b) => a.day - b.day);
+}
+function whenText(mk, day) {
+  if (mk !== curMonth()) return `${day}. ${monthName(mk)}`;
+  const d = day - Number(today().slice(8));
+  return d === 0 ? 'I dag' : d === 1 ? 'I morgen' : d > 1 ? `Om ${d} dager` : d === -1 ? 'Forfalt i går' : `Forfalt for ${-d} dager siden`;
+}
