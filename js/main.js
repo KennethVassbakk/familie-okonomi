@@ -99,9 +99,9 @@ document.addEventListener('click', e => {
   else if (a === 'rmPerson') {
     const id = d.id, p = pById(id); if (!p) return;
     if (p.role === 'adult' && adults().length === 1) { toast('Det må være minst én voksen'); return; }
-    const refs = COLLS.reduce((s,k) => s + S[k].filter(x => x.owner === id || x.payer === id || x.kid === id).length, 0);
+    const refs = COLLS.reduce((s,k) => s + S[k].filter(x => x.owner === id || x.payer === id || String(x.kid).split(',').includes(id)).length, 0);
     const doIt = () => { const old = JSON.stringify(S);
-      COLLS.forEach(k => S[k].forEach(x => { if (x.owner === id) x.owner = 'f'; if (x.payer === id) x.payer = 'f'; if (x.kid === id) x.kid = ''; }));
+      COLLS.forEach(k => S[k].forEach(x => { if (x.owner === id) x.owner = 'f'; if (x.payer === id) x.payer = 'f'; if (String(x.kid).split(',').includes(id)) x.kid = x.kid.split(',').filter(k => k !== id).join(','); }));
       S.transfers = S.transfers.filter(t => t.owner !== id); S.settings.people = people().filter(x => x.id !== id); delete S.settings.customShares[id];
       if (ui.scope === id) ui.scope = 'all'; Object.assign(S, normalize(S)); save(); render();
       toast(`${p.name} er fjernet`, () => { S = normalize(JSON.parse(old)); save(); render(); }); };

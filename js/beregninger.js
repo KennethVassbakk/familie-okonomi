@@ -90,7 +90,8 @@ function calc(mk, scope) {
 }
 const ownerName = o => o === 'f' ? 'Felles' : pById(o)?.name || 'Ukjent';
 const ownerCol = o => { if (o === 'f') return 'var(--s3)'; const i = adults().findIndex(p => p.id === o); return i >= 0 ? PCOL[i % PCOL.length] : '#f2a600'; };
-const kidName = k => k === 'both' ? 'Alle barna' : pById(k)?.name ?? '';
+const kidList = k => !k ? [] : k === 'both' ? children().map(p => p.id) : String(k).split(',').filter(id => isChild(id));
+const kidName = k => k === 'both' ? 'Alle barna' : kidList(k).map(id => pById(id)?.name ?? '').filter(Boolean).join(' og ');
 const isFelles = o => o === 'f' || isChild(o);
 const accts = () => S.settings.accounts;
 const isAcct = id => accts().some(a => a.id === id);

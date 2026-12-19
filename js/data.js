@@ -27,7 +27,8 @@ function normalize(d) {
   const acctIds = out.settings.accounts.map(a => a.id);
   const PS = out.settings.people, ids = new Set(PS.map(p => p.id)), adultIds = PS.filter(p => p.role === 'adult').map(p => p.id), kidIds = new Set(PS.filter(p => p.role === 'child').map(p => p.id));
   const okPayer = v => adultIds.includes(v) || acctIds.includes(v);
-  const kidFix = v => { if (v == null || v === '') return ''; v = String(v); if (/^\d+$/.test(v)) v = 'k' + v; return v === 'both' || kidIds.has(v) ? v : ''; };
+  // kid: '' (ingen), 'both' (alle barna) eller en kommaliste med barn, f.eks. 'k0,k2'
+  const kidFix = v => { if (v == null || v === '') return ''; v = String(v); if (v === 'both') return v; return [...new Set(v.split(',').map(x => x.trim()).map(x => /^\d+$/.test(x) ? 'k' + x : x).filter(x => kidIds.has(x)))].join(','); };
   const base = r => ({ ...r, id: String(r.id || uid()), name: String(r.name ?? ''), owner: ids.has(r.owner) || r.owner === 'f' ? r.owner : 'f', amount: n(r.amount) });
   arr('income', r => ({ ...base(r), start: r.start ? String(r.start).slice(0,10) : '', end: r.end ? String(r.end).slice(0,10) : '', to: acctIds.includes(r.to) ? r.to : '', category: r.category || 'Annet', freq: FREQ[r.freq] ? r.freq : 'm', date: r.date ? String(r.date).slice(0,10) : '' }));
   arr('fixed', r => ({ ...base(r), start: r.start ? String(r.start).slice(0,10) : '', end: r.end ? String(r.end).slice(0,10) : '', freq: FREQ[r.freq] && r.freq !== 'once' ? r.freq : 'm', category: r.category || 'Annet', kid: kidFix(r.kid), due: Math.min(31, Math.max(0, Math.round(n(r.due)))), dueMonth: Math.min(12, Math.max(0, Math.round(n(r.dueMonth)))), paid: list(r.paid).map(String) }));
