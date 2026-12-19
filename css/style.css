@@ -220,3 +220,8 @@ details summary{cursor:pointer;color:var(--blue);font-weight:600;padding:10px 0;
 /* Transaksjoner */
 .row.tx.planned{opacity:.55}
 .row.tx.pos .a b{color:var(--green,#34c759)}
+
+/* Hvem som betaler, på regninger */
+.pill{display:inline-flex;align-items:center;flex:none;font-size:12px;font-weight:600;line-height:1;padding:4px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);white-space:nowrap}
+.bill .bt{display:flex;align-items:center;gap:6px;min-width:0}
+.bill .bt>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

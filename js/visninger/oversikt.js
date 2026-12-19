@@ -92,7 +92,7 @@ function billsCard(mk) {
   return `<section class="card" style="margin-top:14px"><h2>Regninger i ${monthName(mk)} <small class="num">${paid} av ${bs.length} betalt</small></h2>
     ${open.length ? open.slice(0,4).map(b => { const w = whenText(mk, b.day), late = mk === curMonth() && b.day < Number(today().slice(8));
       return `<div class="bill"><button class="chk" data-act="paybill" data-kind="${b.kind}" data-id="${esc(b.it.id)}" aria-pressed="false" aria-label="Merk ${esc(b.it.name)} som betalt">${I.check}</button>
-      <span class="m"><span>${esc(b.it.name)}</span><small class="${late ? 'late' : ''}">${w}${b.kind === 'loan' ? ' · lån' : ''}</small></span><b class="num">${b.est ? (b.amount ? 'ca. ' + kr(b.amount) : '<span class="muted">Varierer</span>') : kr(b.amount)}</b></div>`; }).join('')
+      <span class="m"><span class="bt"><span>${esc(b.it.name)}</span>${payerPill(billPayer(b))}</span><small class="${late ? 'late' : ''}">${w}${b.kind === 'loan' ? ' · lån' : ''}</small></span><b class="num">${b.est ? (b.amount ? 'ca. ' + kr(b.amount) : '<span class="muted">Varierer</span>') : kr(b.amount)}</b></div>`; }).join('')
       + (open.length > 4 ? `<button class="link" data-tab="faste">+ ${open.length - 4} til</button>` : '')
       + `<p class="muted small num" style="margin:10px 0 0">Gjenstår å betale: ${kr(sumOpen)}</p>`
       : `<p style="margin:0">Alle regningene for ${monthName(mk)} er betalt.</p>`}
