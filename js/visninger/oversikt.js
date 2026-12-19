@@ -1,15 +1,15 @@
 /* ---------- Oversikt ---------- */
 function vOversikt() {
   const mk = ui.month, c = calc(mk, ui.scope);
-  const tot = Math.max(c.inc, c.out + Math.max(0, c.save), 1);
-  const seg = [['Faste', c.fix, 'var(--s1)'], ['Lån', c.loan, 'var(--s2)'], ['Forbruk', c.vari, 'var(--s3)'], ['Sparing', c.save, 'var(--s4)']];
+  const tot = Math.max(c.inc, c.out + Math.max(0, c.save) + c.tout, 1);
+  const seg = [['Faste', c.fix, 'var(--s1)'], ['Lån', c.loan, 'var(--s2)'], ['Forbruk', c.vari, 'var(--s3)'], ['Sparing', c.save, 'var(--s4)'], ...(isAdult(ui.scope) ? [['Til felles', c.tout, 'var(--ink3)']] : [])];
   const who = ui.scope === 'all' ? 'dere' : ui.scope === 'f' ? 'felleskassen' : esc(ownerName(ui.scope));
   const cats = Object.entries(c.cats).filter(([k]) => k !== 'Lån').sort((a,b) => b[1] - a[1]);
   const cmax = cats[0]?.[1] || 1;
 
   // seks måneder
   const months = Array.from({length:6}, (_,i) => addMonth(mk, i - 5));
-  const series = months.map(m => { const r = calc(m, ui.scope); return { m, inc: r.inc, out: r.out, r }; });
+  const series = months.map(m => { const r = calc(m, ui.scope); return { m, inc: r.inc, out: r.out + r.tout, r }; });
   const smax = Math.max(1, ...series.flatMap(s => [s.inc, s.out]));
   const step = niceStep(smax / 3);
   const top = Math.ceil(smax / step) * step;
@@ -18,7 +18,7 @@ function vOversikt() {
   html += `<section class="card hero">
     <div><div class="lbl">Til overs for ${who} i ${monthName(mk)}</div>
     <div class="big num ${c.left < 0 ? 'neg' : ''}">${kr(c.left)}</div>
-    <div class="muted small" style="margin-top:6px">${ui.scope === 'f' ? `Inn til felleskassen: ${kr(c.inc)}${c.tin ? `, av det ${kr(c.tin)} i bidrag fra dere` : ''}${c.own ? ` og ${kr(c.own)} i felles inntekt` : ''}.${c.tin ? '' : ' Registrer overføringer til felleskontoen under Bidrag.'}` : c.inc ? `Av inntekten på ${kr(c.inc)} går ${Math.round(c.out / c.inc * 100)} % til utgifter og ${Math.round(c.save / c.inc * 100)} % til sparing` : 'Legg inn inntekt for å se hvor mye som blir igjen'}</div></div>
+    <div class="muted small" style="margin-top:6px">${isAdult(ui.scope) ? `Inntekt ${kr(c.inc)}. Til felles ${kr(c.tout)}${c.tout ? ` (${Math.round(c.toutPct * 100)} % av det dere har satt inn til felles).` : '. Registrer overføringene til felleskontoen under Bidrag.'}` : ui.scope === 'f' ? `Inn til felleskassen: ${kr(c.inc)}${c.tin ? `, av det ${kr(c.tin)} i bidrag fra dere` : ''}${c.own ? ` og ${kr(c.own)} i felles inntekt` : ''}.${c.tin ? '' : ' Registrer overføringer til felleskontoen under Bidrag.'}` : c.inc ? `Av inntekten på ${kr(c.inc)} går ${Math.round(c.out / c.inc * 100)} % til utgifter og ${Math.round(c.save / c.inc * 100)} % til sparing` : 'Legg inn inntekt for å se hvor mye som blir igjen'}</div></div>
     <div class="meter" role="img" aria-label="Fordeling av inntekt">${seg.map(([l,v,col]) => v > 0 ? `<i style="width:${v / tot * 100}%;background:${col}" title="${l}: ${kr(v)}"></i>` : '').join('')}</div>
     <div class="legend">${seg.map(([l,v,col]) => `<span><i class="dot" style="background:${col}"></i>${l} <b class="num">${kr(v)}</b></span>`).join('')}<span><i class="dot" style="background:var(--fill2)"></i>Til overs <b class="num">${kr(Math.max(0,c.left))}</b></span></div>
   </section>
@@ -47,19 +47,12 @@ function vOversikt() {
 
   if (ui.scope === 'all' && adults().length > 1) {
     const rows = adults().map(p => ({ o: p.id, r: calc(mk, p.id) }));
-    const own = (o, r) => { // egne utgifter uten felles
-      let v = 0;
-      S.fixed.forEach(f => f.owner === o && (v += perMonth(f, mk)));
-      S.loans.forEach(l => l.owner === o && (v += loanMonthly(l)));
-      S.expenses.forEach(e => e.owner === o && e.date.startsWith(mk) && (v += e.amount));
-      return v;
-    };
-    html += `<section class="card"><h2>Per person <small>${S.settings.split === 'equal' ? 'felles delt likt' : S.settings.split === 'income' ? 'felles delt etter inntekt' : `felles delt etter egne prosenter`}</small></h2>
-      <table class="pp num"><thead><tr><th>kr per mnd</th><th>Inntekt</th><th>Egne</th><th>Felles</th><th>Igjen</th></tr></thead><tbody>
-      ${rows.map(({o,r}) => { const ow = own(o); return `<tr><td style="white-space:normal"><i class="dot" style="background:${ownerCol(o)};margin-right:6px"></i>${esc(ownerName(o))}</td><td>${NF.format(Math.round(r.inc))}</td><td>${NF.format(Math.round(ow))}</td><td>${NF.format(Math.round(r.out - ow))}</td><td style="font-weight:600;${r.left < 0 ? 'color:var(--red)' : ''}">${NF.format(Math.round(r.left))}</td></tr>`; }).join('')}
+    html += `<section class="card"><h2>Per person <small>${monthName(mk)}</small></h2>
+      <table class="pp num"><thead><tr><th>kr</th><th>Inntekt</th><th>Egne</th><th>Til felles</th><th>Igjen</th></tr></thead><tbody>
+      ${rows.map(({o,r}) => `<tr><td style="white-space:normal"><i class="dot" style="background:${ownerCol(o)};margin-right:6px"></i>${esc(ownerName(o))}</td><td>${NF.format(Math.round(r.inc))}</td><td>${NF.format(Math.round(r.out + r.save))}</td><td>${NF.format(Math.round(r.tout))}${r.tout ? `<br><span class="muted small">${Math.round(r.toutPct * 100)} %</span>` : ''}</td><td style="font-weight:600;${r.left < 0 ? 'color:var(--red)' : ''}">${NF.format(Math.round(r.left))}</td></tr>`).join('')}
       </tbody></table>
-      <p class="muted small" style="margin:10px 0 0">Viser planlagt fordeling av felles utgifter (endres under Innstillinger).</p>
-      <button class="link" data-tab="bidrag">Se hva hver faktisk bidrar</button></section>`;
+      <p class="muted small" style="margin:10px 0 0">«Til felles» er det hver har overført til felleskontoene og betalt av felles utgifter selv. Prosenten viser fordelingen av det.</p>
+      <button class="link" data-tab="bidrag">Se bidrag i detalj</button></section>`;
   }
   html += formueCard(mk) + kidsCard(mk) + '</div>';
   return html;

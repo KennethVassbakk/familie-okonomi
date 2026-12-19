@@ -21,7 +21,7 @@ function vRapport() {
       <span class="m"><b>${esc(r.k)}</b><small class="num">${ch === null ? 'Ny i perioden' : Math.abs(ch) < .03 ? 'Omtrent som før' : `${ch > 0 ? '↑' : '↓'} ${Math.round(Math.abs(ch) * 100)} % fra perioden før`}</small></span>
       <span aria-hidden="true" style="display:flex;align-items:flex-end;gap:2px;height:28px;width:${Math.min(N, 12) * 6}px;flex:none">${r.ser.map(v => `<i style="display:block;flex:1;min-width:3px;height:${Math.max(2, v / mx * 28)}px;background:${CATCOL[r.k] || 'var(--s1)'};border-radius:2px;opacity:.85"></i>`).join('')}</span>
       <span class="a"><b class="num">${kr(r.a)}</b><small>per mnd</small></span><span class="chev">${I.chev}</span></button>`; }).join('')}</div>`;
-  const names = {}; S.expenses.forEach(e => { const m = e.date.slice(0,7); if (!ms.includes(m)) return; const p = part(e.owner, ui.scope, m); if (!p) return; const k = e.name.trim().toLowerCase(); (names[k] = names[k] || { n: e.name, s: 0, c: 0, cat: e.category }); names[k].s += e.amount * p; names[k].c++; });
+  const names = {}; S.expenses.forEach(e => { const m = e.date.slice(0,7); if (!ms.includes(m)) return; const p = flowPart(e.owner, ui.scope); if (!p) return; const k = e.name.trim().toLowerCase(); (names[k] = names[k] || { n: e.name, s: 0, c: 0, cat: e.category }); names[k].s += e.amount * p; names[k].c++; });
   const top = Object.values(names).sort((a,b) => b.s - a.s).slice(0, 8);
   if (top.length) h += `<div class="lh"><span>Hvor dere handler mest</span><span>${N} mnd</span></div><div class="list">${top.map(t => `<div class="row"><span class="ic" style="background:${CATCOL[t.cat] || '#8e8e93'}">${esc(t.n[0] || '?')}</span><span class="m"><b>${esc(t.n)}</b><small>${t.c} kjøp · ${esc(t.cat)}</small></span><span class="a"><b class="num">${kr(t.s / N)}</b><small>per mnd</small></span></div>`).join('')}</div>`;
   return h;
@@ -29,8 +29,8 @@ function vRapport() {
 function rapportDetail(k, ms, C) {
   const N = ms.length, ser = C.map(c => c.cats[k] || 0), avg = ser.reduce((a,b) => a + b, 0) / N;
   const hi = ser.indexOf(Math.max(...ser)), lo = ser.indexOf(Math.min(...ser)), mx = Math.max(...ser, 1), step = niceStep(mx / 3), top = Math.ceil(mx / step) * step;
-  const fx = S.fixed.filter(f => f.category === k && part(f.owner, ui.scope, ms[N - 1]) && ms.some(m => active(f, m)));
-  const ex = {}; S.expenses.forEach(e => { const m = e.date.slice(0,7); if (e.category !== k || !ms.includes(m)) return; const p = part(e.owner, ui.scope, m); if (!p) return; const key = e.name.trim().toLowerCase(); (ex[key] = ex[key] || { n: e.name, s: 0, c: 0 }); ex[key].s += e.amount * p; ex[key].c++; });
+  const fx = S.fixed.filter(f => f.category === k && flowPart(f.owner, ui.scope) && ms.some(m => active(f, m)));
+  const ex = {}; S.expenses.forEach(e => { const m = e.date.slice(0,7); if (e.category !== k || !ms.includes(m)) return; const p = flowPart(e.owner, ui.scope); if (!p) return; const key = e.name.trim().toLowerCase(); (ex[key] = ex[key] || { n: e.name, s: 0, c: 0 }); ex[key].s += e.amount * p; ex[key].c++; });
   const exs = Object.values(ex).sort((a,b) => b.s - a.s), b = S.settings.budgets[k], gap = N > 6 ? 4 : 10;
   let h = `<button class="back" data-rcat="" style="display:inline-flex;margin-bottom:6px">‹ Alle kategorier</button>
     <section class="card"><h2>${esc(k)} <small>${N} måneder</small></h2>
