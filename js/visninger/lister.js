@@ -34,7 +34,7 @@ function vFaste() {
   cats.forEach(c => {
     const g = list.filter(f => f.category === c);
     h += `<div class="lh"><span>${esc(c)}</span><span class="num">${kr(g.reduce((s,f) => s + perMonth(f, mk), 0))}/mnd</span></div><div class="list">` +
-      g.map(f => row('fixed', f, f.name, [ownerName(f.owner) + (isFelles(f.owner) && f.payer !== 'f' ? ` (fra ${payerName(f.payer)})` : ''), FREQ[f.freq].l + (f.due ? `, forfaller ${f.due}.${(f.freq === 'y' || f.freq === 'q') && f.dueMonth ? ' ' + MONTHS[f.dueMonth - 1] : ''}` : ''), f.paid.includes(mk) ? '✓ betalt' : '', periodText(f), f.kid !== '' ? kidName(f.kid) : ''].filter(Boolean).join(' · '), kr(f.amount), f.freq !== 'm' ? `${kr(perMonth(f, mk))}/mnd` : '', c[0], CATCOL[c] || '#8e8e93')).join('') + '</div>';
+      g.map(f => row('fixed', f, f.name, [ownerName(f.owner) + (isFelles(f.owner) && f.payer !== 'f' ? ` (fra ${payerName(f.payer)})` : ''), FREQ[f.freq].l + (f.due ? `, forfaller ${f.due}.${(f.freq === 'y' || f.freq === 'q') && f.dueMonth ? ' ' + MONTHS[f.dueMonth - 1] : ''}` : ''), f.paid.includes(mk) ? '✓ betalt' : '', periodText(f), f.kid !== '' ? kidName(f.kid) : ''].filter(Boolean).join(' · '), f.est ? (f.actual[mk] != null ? kr(f.actual[mk]) : 'ca. ' + kr(fixEst(f))) : kr(f.amount), f.freq !== 'm' ? `${kr(perMonth(f, mk))}/mnd` : f.est && f.actual[mk] == null ? 'varierer' : '', c[0], CATCOL[c] || '#8e8e93')).join('') + '</div>';
   });
   if (gone.length) h += `<div class="lh"><span>Ikke aktive i ${monthName(mk)}</span><span>${gone.length}</span></div><div class="list" style="opacity:.7">` + gone.map(f => row('fixed', f, f.name, [f.category, periodText(f) || 'avsluttet'].join(' · '), kr(f.amount), FREQ[f.freq].l.toLowerCase(), f.category[0], '#8e8e93')).join('') + '</div>';
   return h;

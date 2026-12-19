@@ -2,7 +2,7 @@
 const ownerOpts = () => [...adults().map(p => [p.id, p.name]), ['f', 'Felles']];
 const SCHEMA = {
   income: { coll: 'income', t: 'inntekt', f: [['name','Navn','text'],['category','Kategori','select',() => INCATS.map(c => [c,c])],['owner','Hvem mottar','owner'],['to','Går inn på','select',() => [['', 'Mottakerens egen konto'], ...accts().map(a => [a.id, a.name])]],['amount','Beløp','money'],['freq','Hvor ofte','select',() => Object.entries(FREQ).map(([k,v]) => [k,v.l])],['date','Dato','date',null,it => it.freq === 'once'],['start','Gjelder fra','date',null,it => it.freq !== 'once'],['end','Gjelder til','date',null,it => it.freq !== 'once'],['change','Endringen gjelder','select',() => [['split','Fra denne måneden'],['all','Hele perioden']],it => !!it._edit && it.freq !== 'once']] },
-  fixed: { coll: 'fixed', t: 'fast utgift', f: [['name','Navn','text'],['amount','Beløp','money'],['freq','Hvor ofte','select',() => Object.entries(FREQ).filter(([k]) => k !== 'once').map(([k,v]) => [k,v.l])],['category','Kategori','select',() => CATS.map(c => [c,c])],['owner','Gjelder','owner'],['payer','Betales fra','payer',null,it => it.owner === 'f'],['kid','Gjelder barn','kids'],['start','Gjelder fra','date'],['end','Gjelder til','date'],['change','Endringen gjelder','select',() => [['split','Fra denne måneden'],['all','Hele perioden']],it => !!it._edit],['due','Forfallsdag','day'],['dueMonth','Forfallsmåned','select',() => [['0','Velg'], ...MONTHS.map((m,i) => [String(i + 1), cap(m)])],it => it.freq === 'y' || it.freq === 'q']] },
+  fixed: { coll: 'fixed', t: 'fast utgift', f: [['name','Navn','text'],['amount','Beløp','money'],['est','Beløpet','select',() => [['','Fast'],['1','Varierer']]],['freq','Hvor ofte','select',() => Object.entries(FREQ).filter(([k]) => k !== 'once').map(([k,v]) => [k,v.l])],['category','Kategori','select',() => CATS.map(c => [c,c])],['owner','Gjelder','owner'],['payer','Betales fra','payer',null,it => it.owner === 'f'],['kid','Gjelder barn','kids'],['start','Gjelder fra','date'],['end','Gjelder til','date'],['change','Endringen gjelder','select',() => [['split','Fra denne måneden'],['all','Hele perioden']],it => !!it._edit],['due','Forfallsdag','day'],['dueMonth','Forfallsmåned','select',() => [['0','Velg'], ...MONTHS.map((m,i) => [String(i + 1), cap(m)])],it => it.freq === 'y' || it.freq === 'q']] },
   expense: { coll: 'expenses', t: 'kjøp', nt: 1, f: [['amount','Beløp','money'],['name','Hva','text'],['date','Dato','date'],['category','Kategori','select',() => CATS.map(c => [c,c])],['owner','Gjelder','owner'],['payer','Betalt fra','payer',null,it => it.owner === 'f'],['kid','Gjelder barn','kids']] },
   loan: { coll: 'loans', t: 'lån', nt: 1, f: [['kind','Slags lån','select',() => [['bank','Banklån'],['private','Privat lån']]],['dir','Retning','select',() => [['owe','Vi har lånt'],['lent','Vi har lånt ut']],it => it.kind === 'private'],['name','Navn','text'],['type','Type','select',() => LOANTYPES.map(c => [c,c]),it => it.kind !== 'private'],['lender','Långiver / person','text'],['owner','Hvem','owner'],['balance','Gjenstår nå','money'],['original','Opprinnelig lån','money'],['rate','Rente %','pct'],['monthly','Per mnd','money'],['est','Beløpet','select',() => [['','Fast'],['1','Varierer']],it => !isLent(it)],['payFrom','Trekkes fra','payer',null,it => !(it.kind === 'private' && it.dir === 'lent')],['due','Forfallsdag','day',null,it => !(it.kind === 'private' && it.dir === 'lent')]] },
   payment: { coll: 'payments', t: 'innbetaling', f: [['loanId','Lån','select',() => S.loans.map(l => [l.id, l.name + (isLent(l) ? ' (utlån)' : '')])],['payer','Betalt av','payer'],['date','Dato','date'],['amount','Innbetalt','money'],['interest','Hvorav renter','money']] },
@@ -81,6 +81,7 @@ function openForm(type, id, pre) {
     ${type === 'transfer' ? '<p class="fhint">Fra en voksen til en felleskonto teller som bidrag. Mellom to felleskontoer flyttes bare pengene, og det teller ikke som bidrag.</p>' : ''}
     ${type === 'income' ? '<p class="fhint">«Går inn på» styrer om inntekten regnes som personlig eller felles. Barnebidrag og barnetrygd som går rett inn på en felleskonto, regnes som felles og påvirker ikke andelen etter inntekt.</p>' : ''}
     ${(type === 'fixed' || type === 'income') ? `<p class="fhint">«Gjelder fra/til» er valgfritt. Sett «til» når noe sies opp, så stemmer historikken.${item ? ' Endrer du beløpet med «Fra og med denne måneden», avsluttes den gamle raden og en ny starter, slik at tidligere måneder beholder det gamle beløpet.' : ''}</p>` : ''}
+    ${type === 'fixed' ? '<p class="fhint">Varierer beløpet, for eksempel kommunale avgifter eller strøm, velger du «Varierer» og skriver et omtrentlig beløp. Når du haker av regningen, fyller du inn det som faktisk ble betalt. Etter hvert brukes snittet av de tre siste som anslag.</p>' : ''}
     ${type === 'fixed' ? '<p class="fhint">Med forfallsdag vises regningen under «Regninger» på oversikten, der dere kan hake den av når den er betalt.</p>' : ''}
     ${type === 'loan' && item ? '<p class="fhint">Endrer du renten, lagres endringen i lånets rentehistorikk.</p>' : ''}
     ${type === 'loan' ? '<p class="fhint">Varierer terminbeløpet, for eksempel på et boliglån med flytende rente, velger du «Varierer» og skriver et omtrentlig beløp. Når du haker av terminen, fyller du inn det som faktisk ble trukket. Etter hvert brukes snittet av de tre siste månedene som anslag.</p>' : ''}
@@ -200,6 +201,20 @@ function chooser() {
     <div class="lh" style="margin-top:4px"><span>Registrer</span></div><div class="action">${reg.map(b).join('')}</div>
     <div class="lh"><span>Nytt i oversikten</span></div><div class="action">${nw.map(b).join('')}</div>
     <div class="action" style="margin-top:14px"><button data-tab="import"><span style="color:var(--blue);width:24px;display:grid">${I.import}</span>Importer fra bank</button></div>`);
+}
+// Avhaking av en fast utgift med varierende beløp: spør hva som faktisk ble betalt
+function openActual(f, mk) {
+  const est = f.actual[mk] ?? fixEst(f);
+  openSheet(`<div class="grab"></div><form id="actfrm" novalidate><div class="shead"><button type="button" data-act="close">Avbryt</button><h3>${esc(f.name)}</h3><button class="sv" type="submit">Betalt</button></div>
+    <div class="form"><div class="fld"><label for="f_actual">${esc(cap(monthName(mk)))}</label><input id="f_actual" inputmode="decimal" data-money placeholder="0 kr" value="${est ? est.toLocaleString('nb-NO') : ''}"></div></div><div class="err" id="ferr"></div>
+    <p class="fhint">Skriv inn beløpet som faktisk ble betalt. ${est ? `Anslaget på ${kr(est)} er ${Object.keys(f.actual).length ? 'snittet av de siste regningene' : 'beløpet du har lagt inn'}.` : ''}</p></form>`);
+  sheetState = { actual: f.id };
+  setTimeout(() => { const a = $('#f_actual'); if (a) { a.focus({ preventScroll: true }); a.select(); } }, 120);
+  $('#actfrm').addEventListener('submit', e => { e.preventDefault();
+    const v = n($('#f_actual').value); if (!(v > 0)) { $('#ferr').textContent = 'Skriv inn et beløp over 0.'; return; }
+    const before = { actual: { ...f.actual }, paid: [...f.paid] };
+    f.actual = { ...f.actual, [mk]: v }; f.paid = [...f.paid.filter(m => m !== mk), mk]; save(); closeSheet(); render();
+    toast(`${f.name}: ${kr(v)} betalt`, () => { f.actual = before.actual; f.paid = before.paid; save(); render(); }); });
 }
 function confirmSheet(title, text, btn, fn) {
   openSheet(`<div class="grab"></div><div class="shead"><span></span><h3>${esc(title)}</h3><span></span></div>
