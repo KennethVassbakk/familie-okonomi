@@ -28,7 +28,7 @@ function wireChart() {
   const show = col => {
     ch.querySelectorAll('.col').forEach(c => c.classList.toggle('on', c === col));
     const i = Number(col.dataset.i), r = calc(months[i], ui.scope);
-    tip.innerHTML = `<b>${monthLabel(months[i])}</b><div><span><i class="dot" style="background:var(--s1)"></i> ${ui.scope === 'f' ? 'Inn' : 'Inntekt'}</span><span class="num">${kr(r.inc)}</span></div><div><span><i class="dot" style="background:var(--s2)"></i> Utgifter</span><span class="num">${kr(r.out)}</span></div><div class="muted"><span>Til overs</span><span class="num">${kr(r.left)}</span></div>`;
+    tip.innerHTML = `<b>${monthLabel(months[i])}</b><div><span><i class="dot" style="background:var(--s1)"></i> ${ui.scope === 'f' ? 'Inn' : 'Inntekt'}</span><span class="num">${kr(r.inc)}</span></div><div><span><i class="dot" style="background:var(--s2)"></i> Utgifter</span><span class="num">${kr(r.out)}</span></div>${r.tout ? `<div><span><i class="dot" style="background:var(--ink3)"></i> Til felles</span><span class="num">${kr(r.tout)}</span></div>` : ''}<div class="muted"><span>Til overs</span><span class="num">${kr(r.left)}</span></div>`;
     const cb = col.getBoundingClientRect(), pb = ch.getBoundingClientRect();
     let x = cb.left - pb.left + cb.width / 2 - 90; x = Math.max(0, Math.min(x, pb.width - 180));
     tip.style.left = x + 'px'; tip.style.top = '-10px'; tip.classList.add('show');

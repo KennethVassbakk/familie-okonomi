@@ -80,19 +80,29 @@ function part(owner, scope, mk) {
   if (owner === 'f') return shares(mk)[scope] || 0;
   return 0;
 }
+// Pengestrøm per visning: felles utgifter betales fra felleskontoene, ikke fra privatkontoene.
+// En voksen ser derfor bare egne poster, pluss det han faktisk har overført og betalt til felles (r.tout).
+// Felles ser felles poster, pluss bidragene fra de voksne (r.tin). Alle = voksne + felles.
+// (part() brukes fortsatt for andel av felles gjeld og formue.)
+const flowPart = (owner, scope) => { if (isChild(owner)) owner = 'f'; return scope === 'all' ? 1 : scope === 'f' ? (owner === 'f' ? 1 : 0) : (owner === scope ? 1 : 0); };
 function calc(mk, scope) {
   const r = { inc:0, fix:0, loan:0, vari:0, cats:{} };
   const addCat = (c, v) => { if (v) r.cats[c] = (r.cats[c] || 0) + v; };
-  S.income.forEach(i => r.inc += perMonth(i, mk) * part(incOwner(i), scope, mk));
-  S.fixed.forEach(f => { const v = perMonth(f, mk) * part(f.owner, scope, mk); r.fix += v; addCat(f.category, v); });
-  S.loans.forEach(l => { if (isLent(l)) return; const ps = S.payments.filter(p => p.loanId === l.id && p.date.startsWith(mk)); const v = (ps.length ? ps.reduce((s,p) => s + p.amount, 0) : loanMonthly(l)) * part(l.owner, scope, mk); r.loan += v; addCat('Lån', v); });
-  S.expenses.forEach(e => { if (e.date.startsWith(mk)) { const v = e.amount * part(e.owner, scope, mk); r.vari += v; addCat(e.category, v); } });
-  r.save = 0; S.savings.forEach(sv => r.save += saveMonth(sv, mk) * part(sv.owner, scope, mk));
+  S.income.forEach(i => r.inc += perMonth(i, mk) * flowPart(incOwner(i), scope));
+  S.fixed.forEach(f => { const v = perMonth(f, mk) * flowPart(f.owner, scope); r.fix += v; addCat(f.category, v); });
+  S.loans.forEach(l => { if (isLent(l)) return; const ps = S.payments.filter(p => p.loanId === l.id && p.date.startsWith(mk)); const v = (ps.length ? ps.reduce((s,p) => s + p.amount, 0) : loanMonthly(l)) * flowPart(l.owner, scope); r.loan += v; addCat('Lån', v); });
+  S.expenses.forEach(e => { if (e.date.startsWith(mk)) { const v = e.amount * flowPart(e.owner, scope); r.vari += v; addCat(e.category, v); } });
+  r.save = 0; S.savings.forEach(sv => r.save += saveMonth(sv, mk) * flowPart(sv.owner, scope));
   // Felleskassen får pengene sine fra de voksne: overføringer til felleskontoer og felles regninger, lån og sparing
   // en voksen har betalt selv. Uten dette ser felles ut som et stort underskudd.
-  r.own = r.inc; r.tin = 0;
+  r.own = r.inc; r.tin = 0; r.tout = 0;
   if (scope === 'f') { const c = contrib([mk]); r.tin = adults().reduce((s,p) => s + c[p.id].sum, 0); r.inc += r.tin; }
-  r.out = r.fix + r.loan + r.vari; r.left = r.inc - r.out - r.save;
+  r.out = r.fix + r.loan + r.vari;
+  if (isAdult(scope)) { // det den voksne faktisk har overført og betalt til felles, og hvor stor del av alle bidragene det er
+    const c = contrib([mk]), all = adults().reduce((s,p) => s + c[p.id].sum, 0);
+    r.tout = c[scope].sum; r.toutPct = all ? r.tout / all : 0;
+  }
+  r.left = r.inc - r.out - r.save - r.tout;
   return r;
 }
 const ownerName = o => o === 'f' ? 'Felles' : pById(o)?.name || 'Ukjent';
@@ -157,16 +167,18 @@ function netWorth(scope, mk) {
 // Hvem som betaler en regning: eieren hvis den er personlig, ellers den som er satt som betaler (person eller konto)
 const billPayer = b => b.kind === 'loan' ? (isFelles(b.it.owner) ? b.it.payFrom : b.it.owner) : (isFelles(b.it.owner) ? b.it.payer : b.it.owner);
 const payerPill = id => `<span class="pill" style="--c:${isAdult(id) ? ownerCol(id) : ownerCol('f')}">${isAdult(id) ? esc(ownerName(id)) : 'Felles'}</span>`;  // kontoer er felles; da står det bare «Felles»
+// En regning hører til den som betaler den: personlige til eieren, felles til den voksne som betaler, ellers til Felles
+const billFor = (owner, payer, scope) => { if (scope === 'all') return true; const who = isFelles(owner) ? (isAdult(payer) ? payer : 'f') : owner; return who === scope; };
 function bills(mk, scope) {
   const out = [], dim = daysIn(mk), mo = Number(mk.slice(5));
   S.fixed.forEach(f => {
-    if (!f.due || f.freq === 'w' || !active(f, mk) || !part(f.owner, scope, mk)) return;
+    if (!f.due || f.freq === 'w' || !active(f, mk) || !billFor(f.owner, f.payer, scope)) return;
     if (f.freq === 'y' && f.dueMonth !== mo) return;
     if (f.freq === 'q' && (!f.dueMonth || ((mo - f.dueMonth) % 3 + 3) % 3 !== 0)) return;
     out.push({ kind: 'fixed', it: f, day: Math.min(f.due, dim), amount: f.est ? f.actual[mk] ?? fixEst(f) : f.amount, est: !!f.est && f.actual[mk] == null, paid: f.paid.includes(mk) });
   });
   S.loans.forEach(l => {
-    if (!l.due || isLent(l) || remaining(l) <= 0 || !part(l.owner, scope, mk)) return;
+    if (!l.due || isLent(l) || remaining(l) <= 0 || !billFor(l.owner, l.payFrom, scope)) return;
     out.push({ kind: 'loan', it: l, day: Math.min(l.due, dim), amount: loanEst(l), est: !!l.est, paid: S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)) });
   });
   return out.sort((a,b) => a.day - b.day);

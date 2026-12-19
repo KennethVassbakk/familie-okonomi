@@ -25,7 +25,7 @@ async def main():
         check('regning betalt av voksen går i null', round(await ev("calc(curMonth(),'f').left") - before), 0)
         # Alle og personlig er uendret av dette
         check('alle har ingen bidrag', await ev("calc(curMonth(),'all').tin"), 0)
-        check('alle = voksne + felles-andeler', round(await ev("calc(curMonth(),'all').left")), round(await ev("adults().reduce((s,p)=>s+calc(curMonth(),p.id).left,0)")))
+        check('alle = voksne + felles', round(await ev("calc(curMonth(),'all').left")), round(await ev("calc(curMonth(),'f').left+adults().reduce((s,p)=>s+calc(curMonth(),p.id).left,0)")))
         # Visning
         await pg.click('[data-scope=f]'); await w()
         t = await pg.inner_text('.hero'); check('tekst', 'bidrag fra dere' in t, True)
