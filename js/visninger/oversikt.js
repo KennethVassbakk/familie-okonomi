@@ -18,13 +18,13 @@ function vOversikt() {
   html += `<section class="card hero">
     <div><div class="lbl">Til overs for ${who} i ${monthName(mk)}</div>
     <div class="big num ${c.left < 0 ? 'neg' : ''}">${kr(c.left)}</div>
-    <div class="muted small" style="margin-top:6px">${c.inc ? `Av inntekten på ${kr(c.inc)} går ${Math.round(c.out / c.inc * 100)} % til utgifter og ${Math.round(c.save / c.inc * 100)} % til sparing` : 'Legg inn inntekt for å se hvor mye som blir igjen'}</div></div>
+    <div class="muted small" style="margin-top:6px">${ui.scope === 'f' ? `Inn til felleskassen: ${kr(c.inc)}${c.tin ? `, av det ${kr(c.tin)} i bidrag fra dere` : ''}${c.own ? ` og ${kr(c.own)} i felles inntekt` : ''}.${c.tin ? '' : ' Registrer overføringer til felleskontoen under Bidrag.'}` : c.inc ? `Av inntekten på ${kr(c.inc)} går ${Math.round(c.out / c.inc * 100)} % til utgifter og ${Math.round(c.save / c.inc * 100)} % til sparing` : 'Legg inn inntekt for å se hvor mye som blir igjen'}</div></div>
     <div class="meter" role="img" aria-label="Fordeling av inntekt">${seg.map(([l,v,col]) => v > 0 ? `<i style="width:${v / tot * 100}%;background:${col}" title="${l}: ${kr(v)}"></i>` : '').join('')}</div>
     <div class="legend">${seg.map(([l,v,col]) => `<span><i class="dot" style="background:${col}"></i>${l} <b class="num">${kr(v)}</b></span>`).join('')}<span><i class="dot" style="background:var(--fill2)"></i>Til overs <b class="num">${kr(Math.max(0,c.left))}</b></span></div>
   </section>
   ${billsCard(mk)}
   <div class="kpis">
-    ${[['inntekt','Inntekt',c.inc],['faste','Faste utgifter',c.fix],['lan','Lån',c.loan],['forbruk','Forbruk',c.vari],['sparing','Sparing',c.save]].map(([t,l,v]) =>
+    ${[ui.scope === 'f' ? ['bidrag','Inn',c.inc] : ['inntekt','Inntekt',c.inc],['faste','Faste utgifter',c.fix],['lan','Lån',c.loan],['forbruk','Forbruk',c.vari],['sparing','Sparing',c.save]].map(([t,l,v]) =>
       `<button class="kpi" data-tab="${t}"><span>${l}<i class="chev">${I.chev}</i></span><b class="num">${kr(v)}</b></button>`).join('')}
   </div>
   <div class="grid g2">
