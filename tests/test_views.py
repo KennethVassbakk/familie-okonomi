@@ -1,5 +1,7 @@
 import asyncio, sys
 from playwright.async_api import async_playwright
+from pathlib import Path
+APP = (Path(__file__).resolve().parent.parent / 'index.html').as_uri()
 CSV = "Dato;Forklaring;Rentedato;Ut fra konto;Inn på konto\n17.12.2026;*4321 15.12 NOK 389.50 REMA 1000 SENTRUM Kurs: 1.0000;17.12.2026;389,50;\n16.12.2026;Lønn;16.12.2026;;48 000,00\n15.12.2026;Varekjøp CIRCLE K MAJORSTUEN;15.12.2026;612,00;\n14.12.2026;NETFLIX.COM;14.12.2026;179,00;\n13.12.2026;SATS NORGE;13.12.2026;549,00;\n12.12.2026;Ukjent butikk AS;12.12.2026;250,00;\n"
 open('/tmp/test.csv','w',encoding='cp1252').write(CSV)
 async def main():
@@ -9,7 +11,7 @@ async def main():
             ctx = await b.new_context(viewport=vp, device_scale_factor=2 if name!='d' else 1, color_scheme=scheme)
             pg = await ctx.new_page()
             errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
-            await pg.goto('file:///home/claude/familieokonomi.html'); await pg.wait_for_timeout(300)
+            await pg.goto(APP); await pg.wait_for_timeout(300)
             await pg.screenshot(path=f'/tmp/v_{name}_over.png', full_page=True)
             if name=='md': print(name, errs); await ctx.close(); continue
             for t in ['kategorier','faste','inntekt','forbruk','lan','sparing','eiendeler','bidrag','aar','innst','import']:

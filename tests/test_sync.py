@@ -1,5 +1,7 @@
 import asyncio, json
 from playwright.async_api import async_playwright
+from pathlib import Path
+APP = (Path(__file__).resolve().parent.parent / 'index.html').as_uri()
 STORE = {'data': None}
 async def handler(route):
     req = route.request
@@ -14,7 +16,7 @@ async def client(b, name):
     ctx = await b.new_context(viewport={'width':390,'height':844}); pg = await ctx.new_page()
     errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
     await ctx.route('https://script.google.com/**', handler)
-    await pg.goto('file:///home/claude/familieokonomi.html'); await pg.wait_for_timeout(200)
+    await pg.goto(APP); await pg.wait_for_timeout(200)
     await pg.evaluate("()=>{const b=document.createElement('button');b.dataset.act='clearSample';document.body.appendChild(b);b.click();b.remove()}")
     return pg, errs
 async def setsync(pg):
