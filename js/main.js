@@ -36,7 +36,7 @@ document.addEventListener('click', e => {
   else if (a === 'clearBudget') { const old = { ...S.settings.budgets }; S.settings.budgets = {}; save(); render(); toast('Alle budsjetter er fjernet', () => { S.settings.budgets = old; save(); render(); }); }
   else if (a === 'paybill') {
     const mk = ui.month;
-    if (d.kind === 'fixed') { const f = S.fixed.find(x => x.id === d.id); if (!f) return; f.paid = [...f.paid.filter(m => m !== mk), mk]; save(); render(); toast(`${f.name} er merket som betalt`, () => { f.paid = f.paid.filter(m => m !== mk); save(); render(); }); }
+    if (d.kind === 'fixed') { const f = S.fixed.find(x => x.id === d.id); if (!f) return; if (f.est) { openActual(f, mk); return; } f.paid = [...f.paid.filter(m => m !== mk), mk]; save(); render(); toast(`${f.name} er merket som betalt`, () => { f.paid = f.paid.filter(m => m !== mk); save(); render(); }); }
     else { const l = S.loans.find(x => x.id === d.id); if (!l) return;
       if (l.est) { // beløpet varierer: spør hva som faktisk ble betalt
         openForm('payment', null, { loanId: l.id, payer: l.payFrom, date: mk === curMonth() ? today() : `${mk}-${pad(Math.min(l.due || 1, daysIn(mk)))}`, amount: loanEst(l) || '', interest: Math.round(remaining(l) * l.rate / 1200) });

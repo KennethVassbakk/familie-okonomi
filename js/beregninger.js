@@ -1,6 +1,9 @@
 /* ---------- Beregninger ---------- */
 const active = (it, mk) => (!it.start || it.start.slice(0,7) <= mk) && (!it.end || it.end.slice(0,7) >= mk);
-const perMonth = (it, mk) => it.freq === 'once' ? (String(it.date).startsWith(mk) ? it.amount : 0) : active(it, mk) ? it.amount * (FREQ[it.freq] || FREQ.m).f : 0;
+// Faste utgifter med varierende beløp (est): faktisk beløp per måned ligger i it.actual. Anslaget er snittet av de tre siste.
+const fixEst = it => { const v = Object.keys(it.actual || {}).sort().slice(-3).map(m => it.actual[m]); return v.length ? Math.round(v.reduce((a,b) => a + b, 0) / v.length) : it.amount; };
+const fixAmt = (it, mk) => !it.est ? it.amount : it.freq === 'm' && it.actual?.[mk] != null ? it.actual[mk] : fixEst(it);
+const perMonth = (it, mk) => it.freq === 'once' ? (String(it.date).startsWith(mk) ? it.amount : 0) : active(it, mk) ? fixAmt(it, mk) * (FREQ[it.freq] || FREQ.m).f : 0;
 const periodText = it => { const f = it.start ? monthLabel(it.start.slice(0,7)).toLowerCase() : '', t = it.end ? monthLabel(it.end.slice(0,7)).toLowerCase() : ''; return f && t ? `${f} – ${t}` : f ? `fra ${f}` : t ? `til ${t}` : ''; };
 const remaining = l => Math.max(0, l.balance - S.payments.filter(p => p.loanId === l.id).reduce((s,p) => s + Math.max(0, p.amount - p.interest), 0));
 const sgn = t => t.dir === 'out' ? -t.amount : t.amount;
@@ -153,7 +156,7 @@ function bills(mk, scope) {
     if (!f.due || f.freq === 'w' || !active(f, mk) || !part(f.owner, scope, mk)) return;
     if (f.freq === 'y' && f.dueMonth !== mo) return;
     if (f.freq === 'q' && (!f.dueMonth || ((mo - f.dueMonth) % 3 + 3) % 3 !== 0)) return;
-    out.push({ kind: 'fixed', it: f, day: Math.min(f.due, dim), amount: f.amount, paid: f.paid.includes(mk) });
+    out.push({ kind: 'fixed', it: f, day: Math.min(f.due, dim), amount: f.est ? f.actual[mk] ?? fixEst(f) : f.amount, est: !!f.est && f.actual[mk] == null, paid: f.paid.includes(mk) });
   });
   S.loans.forEach(l => {
     if (!l.due || isLent(l) || remaining(l) <= 0 || !part(l.owner, scope, mk)) return;
