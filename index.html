@@ -246,6 +246,7 @@ details summary{cursor:pointer;color:var(--blue);font-weight:600;padding:10px 0;
 {
 /* ---------- Grunnlag ---------- */
 const KEY = 'familieokonomi.v1';
+const ME_KEY = 'familieokonomi.me';  // hvem som bruker denne enheten; lagres bare lokalt, synkes ikke
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n = v => { const x = Number(String(v ?? '').replace(/\s|kr/g,'').replace(',','.')); return isFinite(x) ? x : 0; };
@@ -324,7 +325,7 @@ function normalize(d) {
       _u: n(s._u), rules: s.rules && typeof s.rules === 'object' ? s.rules : {}, giftSplit: s.giftSplit && typeof s.giftSplit === 'object' ? s.giftSplit : {}, lastBackup: n(s.lastBackup)
     }
   };
-  const arr = (k, f) => out[k] = (Array.isArray(d[k]) ? d[k] : []).map(f);
+  const arr = (k, f) => out[k] = (Array.isArray(d[k]) ? d[k] : []).map(r => { const o = f(r); if (r?.by) o.by = String(r.by); if (r?.eb) o.eb = String(r.eb); return o; });
   const list = v => { if (Array.isArray(v)) return v; if (typeof v === 'string' && v.startsWith('[')) { try { return JSON.parse(v); } catch {} } return []; };
   const acctIds = out.settings.accounts.map(a => a.id);
   const PS = out.settings.people, ids = new Set(PS.map(p => p.id)), adultIds = PS.filter(p => p.role === 'adult').map(p => p.id), kidIds = new Set(PS.filter(p => p.role === 'child').map(p => p.id));
@@ -434,7 +435,10 @@ const setKey = st => { const { syncUrl, syncToken, autoSync, _u, lastBackup, ...
 function buildSnap() { snap = new Map(); COLLS.forEach(k => S[k].forEach(x => { const { u, ...r } = x; snap.set(k + ':' + x.id, JSON.stringify(r)); })); snap.set('settings', setKey(S.settings)); }
 function stamp() {
   const now = Date.now(), seen = new Set();
-  COLLS.forEach(k => S[k].forEach(x => { const key = k + ':' + x.id, { u, ...r } = x, j = JSON.stringify(r); seen.add(key); if (snap.get(key) !== j) { x.u = now; snap.set(key, j); } }));
+  const who = me();
+  COLLS.forEach(k => S[k].forEach(x => { const key = k + ':' + x.id; seen.add(key); let { u, ...r } = x, j = JSON.stringify(r); if (snap.get(key) === j) return;
+    if (who) { if (!snap.has(key)) { if (!x.by) x.by = who; } else x.eb = who; ({ u, ...r } = x); j = JSON.stringify(r); }
+    x.u = now; snap.set(key, j); }));
   [...snap.keys()].forEach(key => { if (key !== 'settings' && !seen.has(key)) { S.deleted[key.split(':')[1]] = now; snap.delete(key); } });
   const sk = setKey(S.settings); if (snap.get('settings') !== sk) { S.settings._u = now; snap.set('settings', sk); }
   const cut = now - 120 * 864e5; Object.keys(S.deleted).forEach(id => { if (S.deleted[id] < cut) delete S.deleted[id]; });
@@ -498,6 +502,8 @@ const children = () => people().filter(p => p.role === 'child');
 const pById = id => people().find(p => p.id === id);
 const isAdult = id => adults().some(p => p.id === id);
 const isChild = id => children().some(p => p.id === id);
+const me = () => { try { const v = localStorage.getItem(ME_KEY); return v && isAdult(v) ? v : ''; } catch { return ''; } };
+const byName = id => pById(id)?.name || '';
 const PCOL = ['var(--s1)','var(--s2)','var(--s4)','#ec4647','#ee7fac','#008a17'];
 let shareMemo = {};
 function shares(mk) {
@@ -639,6 +645,7 @@ function head(title, opts = {}) {
   ${opts.year ? `<div class="stepper"><button data-ystep="-1" aria-label="Forrige år">‹</button><span>${ui.year}</span><button data-ystep="1" aria-label="Neste år">›</button></div>` : ''}
   ${opts.add ? `<button class="icbtn pri" data-add="${opts.add}" aria-label="Legg til">${I.plus}</button>` : ''}</div></header>`;
 }
+const meBanner = () => S.sample || me() || adults().length < 2 ? '' : `<div class="banner"><span>Hvem bruker denne enheten? Da foreslår skjemaene deg, og andre ser hva du har lagt inn.</span><span style="display:flex;gap:16px;flex-wrap:wrap">${adults().map(p => `<button class="link" data-act="setMe" data-id="${esc(p.id)}">Jeg er ${esc(p.name)}</button>`).join('')}</span></div>`;
 const sampleBanner = () => S.sample ? `<div class="banner"><span>Du ser på <b>eksempeldata</b>, så du kan se hvordan det fungerer.</span><button class="link" data-act="clearSample">Start med tomt oppsett</button></div>` : '';
 
 /* ---------- Oversikt ---------- */
@@ -657,7 +664,7 @@ function vOversikt() {
   const step = niceStep(smax / 3);
   const top = Math.ceil(smax / step) * step;
 
-  let html = head('Oversikt', { month: true, add: 'choose' }) + sampleBanner() + backupBanner() + onboarding() + scopeSeg();
+  let html = head('Oversikt', { month: true, add: 'choose' }) + sampleBanner() + meBanner() + backupBanner() + onboarding() + scopeSeg();
   html += `<section class="card hero">
     <div><div class="lbl">Til overs for ${who} i ${monthName(mk)}</div>
     <div class="big num ${c.left < 0 ? 'neg' : ''}">${kr(c.left)}</div>
@@ -860,7 +867,7 @@ function vForbruk() {
   days.forEach(d => {
     const g = list.filter(e => e.date === d);
     h += `<div class="lh"><span>${cap(new Date(d + 'T12:00').toLocaleDateString('nb-NO', q && !d.startsWith(curMonth().slice(0,4)) ? {day:'numeric',month:'long',year:'numeric'} : {weekday:'long',day:'numeric',month:'long'}))}</span><span class="num">${kr(g.reduce((s,e) => s + e.amount, 0))}</span></div><div class="list">` +
-      g.map(e => row('expense', e, e.name, [e.category, ownerName(e.owner) + (isFelles(e.owner) && e.payer !== 'f' ? ` (fra ${payerName(e.payer)})` : ''), e.kid !== '' ? kidName(e.kid) : ''].filter(Boolean).join(' · '), kr(e.amount), '', e.category[0], CATCOL[e.category] || '#8e8e93')).join('') + '</div>';
+      g.map(e => row('expense', e, e.name, [e.category, ownerName(e.owner) + (isFelles(e.owner) && e.payer !== 'f' ? ` (fra ${payerName(e.payer)})` : ''), e.kid !== '' ? kidName(e.kid) : '', e.by && e.by !== me() && byName(e.by) ? 'lagt inn av ' + byName(e.by) : ''].filter(Boolean).join(' · '), kr(e.amount), '', e.category[0], CATCOL[e.category] || '#8e8e93')).join('') + '</div>';
   });
   return h;
 }
@@ -1369,6 +1376,10 @@ function vInnst() {
   <div style="display:flex;gap:18px;margin:-6px 0 4px"><button class="link" data-act="addPerson" data-role="adult">Legg til voksen</button><button class="link" data-act="addPerson" data-role="child">Legg til barn</button></div>
   <p class="fhint" style="margin-top:2px">Voksne kan ha inntekt, betale regninger og bidra til felles. Barn kan eie egen sparing og egne fond. Utgifter og sparing som tilhører barn, deles som felles.</p>
 
+  <div class="lh"><span>Hvem bruker denne enheten</span></div>
+  <div class="seg" role="group" aria-label="Hvem bruker denne enheten" style="margin-bottom:6px">${adults().map(p => `<button data-act="setMe" data-id="${esc(p.id)}" aria-pressed="${me() === p.id}">${esc(p.name)}</button>`).join('')}</div>
+  <p class="fhint" style="margin-top:2px">Gjelder bare denne enheten. Skjemaene foreslår deg, og det du legger inn, merkes med navnet ditt. Dette er ikke innlogging.</p>
+
   <div class="lh"><span>Felleskontoer</span></div>
   <div class="form">${accts().map(a => `<div class="fld"><i class="dot" style="background:var(--s3);flex:none"></i><input id="an_${esc(a.id)}" data-aname="${esc(a.id)}" value="${esc(a.name)}" aria-label="Kontonavn" autocomplete="off" style="text-align:left">${a.id !== 'f' ? `<button class="link" data-act="rmAcct" data-id="${esc(a.id)}" style="color:var(--red);flex:none;padding:0 4px">Fjern</button>` : '<span class="muted small" style="flex:none">Hovedkonto</span>'}</div>`).join('')}</div>
   <div style="margin:-6px 0 4px"><button class="link" data-act="addAcct">Legg til felleskonto</button></div>
@@ -1429,12 +1440,12 @@ const SCHEMA = {
   transfer: { coll: 'transfers', t: 'overføring', nameOpt: 1, f: [['owner','Fra','from'],['to','Til','acct',null,() => accts().length > 1],['amount','Beløp','money'],['date','Dato','date'],['name','Notat','text']] }
 };
 const DEFAULTS = {
-  income: () => ({ owner: ui.scope === 'all' ? adults()[0].id : ui.scope, category: 'Lønn', freq: 'm', date: today() }),
+  income: () => ({ owner: ui.scope === 'all' ? (me() || adults()[0].id) : ui.scope, category: 'Lønn', freq: 'm', date: today() }),
   fixed: () => ({ owner: ui.scope === 'all' ? 'f' : ui.scope, payer: 'f', freq: 'm', category: 'Bolig', kid: '' }),
   saving: () => ({ owner: ui.scope === 'all' ? 'f' : ui.scope, type: 'Sparekonto', kid: '', goalDate: '' }),
   savingtx: () => { const sv = S.savings[0]; return { savingId: sv?.id || '', dir: 'in', payer: sv && isAdult(sv.owner) ? sv.owner : 'f', amount: sv?.monthly || '', date: ui.month === curMonth() ? today() : ui.month + '-25', name: '' }; },
   asset: () => ({ owner: ui.scope === 'all' ? 'f' : ui.scope, type: 'Bolig', updated: today() }),
-  transfer: () => ({ owner: isAdult(ui.scope) ? ui.scope : adults()[0].id, to: 'f', date: ui.month === curMonth() ? today() : ui.month + '-25', name: '' }),
+  transfer: () => ({ owner: isAdult(ui.scope) ? ui.scope : (me() || adults()[0].id), to: 'f', date: ui.month === curMonth() ? today() : ui.month + '-25', name: '' }),
   expense: () => ({ owner: ui.scope === 'all' ? 'f' : ui.scope, date: ui.month === curMonth() ? today() : ui.month + '-01', category: 'Mat', kid: '', payer: 'f' }),
   loan: () => ({ owner: ui.scope === 'all' ? 'f' : ui.scope, payFrom: isAdult(ui.scope) ? ui.scope : 'f', type: 'Boliglån', kind: ui.tab === 'lan' && ui.loanKind === 'private' ? 'private' : 'bank', dir: 'owe', rate: 0 }),
   payment: () => { const l = S.loans.find(x => !isLent(x)) || S.loans[0]; return { loanId: l?.id || '', payer: l ? l.payFrom : 'f', date: today(), amount: l?.monthly || '', interest: l ? Math.round(remaining(l) * l.rate / 1200) : '' }; }
@@ -1496,6 +1507,7 @@ function openForm(type, id, pre) {
     ${type === 'savingtx' ? '<p class="fhint">«Gave» brukes for penger fra besteforeldre og andre. Skriv gjerne hvem i notatet. Gaver øker saldoen, men trekkes ikke fra husholdningens budsjett og regnes ikke som bidrag.</p>' : ''}
     ${type === 'saving' ? '<p class="fhint">Sparemål og dato er valgfrie. Velg et barn hvis kontoen er barnets. Med et mål viser siden når dere når det i dagens tempo.</p>' : ''}
     ${type === 'payment' ? '<p class="fhint">Avdraget (innbetalt minus renter) trekkes fra restgjelden. Rentene er fylt inn som et anslag, så sjekk mot banken.</p>' : ''}
+    ${item && (item.by || item.eb) ? `<p class="fhint">${[item.by && byName(item.by) ? 'Lagt inn av ' + esc(byName(item.by)) : '', item.eb && item.eb !== item.by && byName(item.eb) ? 'sist endret av ' + esc(byName(item.eb)) : ''].filter(Boolean).join(', ').replace(/^s/, 'S')}.</p>` : ''}
     ${item ? `<button type="button" class="btn danger full" data-act="delete">Slett ${sc.t}</button>` : ''}
   </form>`);
   const frm = $('#frm');
@@ -1785,6 +1797,7 @@ document.addEventListener('click', e => {
     save(); closeSheet(); render();
     toast(`${cap(sc.t)} slettet`, () => { coll.splice(i, 0, gone); S.payments.push(...goneP); S.savingtx.push(...goneT); save(); render(); });
   }
+  else if (a === 'setMe') { try { localStorage.setItem(ME_KEY, d.id); } catch {} render(); toast('Denne enheten er satt til ' + byName(d.id)); }
   else if (a === 'clearSample') {
     const old = JSON.stringify(S);
     const { syncUrl, syncToken, autoSync, lastBackup } = S.settings;
