@@ -37,7 +37,7 @@ function txList(mk) {
     ts.forEach(t => add(t.dir === 'out'
       ? { kind: 'sav', type: 'savingtx', it: t, title: 'Uttak · ' + sv.name, from: L(sv.name), to: L('Uttak'), date: t.date, amount: t.amount }
       : { kind: 'sav', type: 'savingtx', it: t, title: sv.name, from: t.payer === 'x' ? L('Gave') : P(t.payer), to: L(sv.name), date: t.date, amount: t.amount }));
-    if (!ts.length && sv.monthly > 0) add({ kind: 'sav', type: 'saving', it: sv, title: sv.name, from: P(savFrom(sv)), to: L(sv.name), date: day(25), amount: sv.monthly, planned: true, note: 'ikke registrert' });
+    if (!ts.length && savePlan(sv, mk) > 0) add({ kind: 'sav', type: 'saving', it: sv, title: sv.name, from: P(savFrom(sv)), to: L(sv.name), date: day(sv.due || 25), amount: sv.monthly, planned: true, note: 'ikke registrert' });
   });
   return out.sort((a,b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title, 'nb'));
 }

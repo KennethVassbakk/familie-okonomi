@@ -37,6 +37,7 @@ document.addEventListener('click', e => {
   else if (a === 'clearBudget') { const old = { ...S.settings.budgets }; S.settings.budgets = {}; save(); render(); toast('Alle budsjetter er fjernet', () => { S.settings.budgets = old; save(); render(); }); }
   else if (a === 'paybill') {
     const mk = ui.month;
+    if (d.kind === 'saving') { const sv = S.savings.find(x => x.id === d.id); if (!sv) return; const t = { id: uid(), savingId: sv.id, dir: 'in', payer: savFrom(sv), amount: sv.monthly, date: `${mk}-${pad(Math.min(sv.due || 1, daysIn(mk)))}`, name: '' }; S.savingtx.push(t); save(); render(); toast(`${sv.name}: ${kr(sv.monthly)} registrert`, () => { S.savingtx = S.savingtx.filter(x => x.id !== t.id); save(); render(); }); return; }
     if (d.kind === 'expense') { const e = S.expenses.find(x => x.id === d.id); if (!e) return; e.bill = 'paid'; save(); render(); toast(`${e.name || 'Regningen'} er merket som betalt`, () => { e.bill = 'open'; save(); render(); }); return; }
     if (d.kind === 'fixed') { const f = S.fixed.find(x => x.id === d.id); if (!f) return; if (f.est) { openActual(f, mk); return; } f.paid = [...f.paid.filter(m => m !== mk), mk]; save(); render(); toast(`${f.name} er merket som betalt`, () => { f.paid = f.paid.filter(m => m !== mk); save(); render(); }); }
     else { const l = S.loans.find(x => x.id === d.id); if (!l) return;
@@ -122,11 +123,11 @@ document.addEventListener('click', e => {
     toast('Sikkerhetskopi lastet ned');
   }
   else if (a === 'saveAll') {
-    const mk = ui.month, date = mk === curMonth() ? today() : mk + '-25';
-    const todo = filt(S.savings).filter(sv => sv.monthly > 0 && !S.savingtx.some(t => t.savingId === sv.id && t.date.startsWith(mk)));
+    const mk = ui.month, dateFor = sv => sv.due ? `${mk}-${pad(Math.min(sv.due, daysIn(mk)))}` : mk === curMonth() ? today() : mk + '-25';
+    const todo = filt(S.savings).filter(sv => savePlan(sv, mk) > 0 && !S.savingtx.some(t => t.savingId === sv.id && t.date.startsWith(mk)));
     if (!todo.length) { toast('Månedens sparing er allerede registrert'); return; }
     confirmSheet('Registrere sparing?', `Legger inn ${todo.length} innskudd for ${monthName(mk)} med planlagt beløp, trukket fra kontoen som er valgt på hver sparing. Du kan endre hvert enkelt etterpå.`, 'Registrer', () => {
-      const added = todo.map(sv => ({ id: uid(), savingId: sv.id, dir: 'in', payer: savFrom(sv), amount: sv.monthly, date, name: '' }));
+      const added = todo.map(sv => ({ id: uid(), savingId: sv.id, dir: 'in', payer: savFrom(sv), amount: sv.monthly, date: dateFor(sv), name: '' }));
       S.savingtx.push(...added); save(); render();
       toast(`${added.length} innskudd registrert`, () => { const ids = new Set(added.map(x => x.id)); S.savingtx = S.savingtx.filter(t => !ids.has(t.id)); save(); render(); });
     });

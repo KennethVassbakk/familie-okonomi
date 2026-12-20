@@ -9,7 +9,8 @@ const remaining = l => Math.max(0, l.balance - S.payments.filter(p => p.loanId =
 const sgn = t => t.dir === 'out' ? -t.amount : t.amount;
 const savBal = sv => sv.balance + S.savingtx.filter(t => t.savingId === sv.id).reduce((s,t) => s + sgn(t), 0);
 const savFrom = sv => sv.payFrom || (isAdult(sv.owner) ? sv.owner : 'f');  // hvor den faste sparingen trekkes fra
-const saveMonth = (sv, mk) => { const ts = S.savingtx.filter(t => t.savingId === sv.id && t.payer !== 'x' && t.date.startsWith(mk)); return ts.length ? ts.reduce((s,t) => s + sgn(t), 0) : sv.monthly; };
+const savePlan = (sv, mk) => active(sv, mk) ? sv.monthly : 0;  // planlagt beløp, bare innenfor «Gjelder fra/til»
+const saveMonth = (sv, mk) => { const ts = S.savingtx.filter(t => t.savingId === sv.id && t.payer !== 'x' && t.date.startsWith(mk)); return ts.length ? ts.reduce((s,t) => s + sgn(t), 0) : savePlan(sv, mk); };
 function savePace(sv) {
   const since = addMonth(curMonth(), -6), ts = S.savingtx.filter(t => t.savingId === sv.id && t.date.slice(0,7) >= since);  // gaver teller med i tempoet mot målet
   const ms = new Set(ts.map(t => t.date.slice(0,7))).size;
@@ -173,7 +174,7 @@ function netWorth(scope, mk) {
   return { assets, saving, lent, debt, cash, net: assets + saving + lent + cash - debt, ltv: homeV && homeD ? homeD / homeV : null };
 }
 // Hvem som betaler en regning: eieren hvis den er personlig, ellers den som er satt som betaler (person eller konto)
-const billPayer = b => b.kind === 'loan' ? (isFelles(b.it.owner) ? b.it.payFrom : b.it.owner) : (isFelles(b.it.owner) ? b.it.payer : b.it.owner);
+const billPayer = b => b.kind === 'saving' ? savFrom(b.it) : b.kind === 'loan' ? (isFelles(b.it.owner) ? b.it.payFrom : b.it.owner) : (isFelles(b.it.owner) ? b.it.payer : b.it.owner);
 const payerPill = id => `<span class="pill" style="--c:${isAdult(id) ? ownerCol(id) : ownerCol('f')}">${isAdult(id) ? esc(ownerName(id)) : 'Felles'}</span>`;  // kontoer er felles; da står det bare «Felles»
 // En regning hører til den som betaler den: personlige til eieren, felles til den voksne som betaler, ellers til Felles
 const billFor = (owner, payer, scope) => { if (scope === 'all') return true; const who = isFelles(owner) ? (isAdult(payer) ? payer : 'f') : owner; return who === scope; };
@@ -188,6 +189,10 @@ function bills(mk, scope) {
   S.loans.forEach(l => {
     if (!l.due || isLent(l) || remaining(l) <= 0 || !billFor(l.owner, l.payFrom, scope)) return;
     out.push({ kind: 'loan', it: l, day: Math.min(l.due, dim), amount: loanEst(l), est: !!l.est, paid: S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)) });
+  });
+  S.savings.forEach(sv => { // fast sparing med trekkdag
+    if (!sv.due || !(sv.monthly > 0) || !active(sv, mk) || !billFor(sv.owner, savFrom(sv), scope)) return;
+    out.push({ kind: 'saving', it: sv, day: Math.min(sv.due, dim), amount: sv.monthly, paid: S.savingtx.some(t => t.savingId === sv.id && t.date.startsWith(mk)) });
   });
   S.expenses.forEach(e => { // engangsregninger
     if (!e.bill || !e.date.startsWith(mk) || !billFor(e.owner, e.payer, scope)) return;
