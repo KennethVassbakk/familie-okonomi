@@ -40,6 +40,8 @@ pip install playwright && playwright install chromium
 python3 tests/test_periods.py
 ```
 
+`tests/test_faktura.py` trenger i tillegg pdf.js lokalt (`npm i pdfjs-dist@3.11.174`, sett `PDFJS_DIR` til `node_modules/pdfjs-dist/build`) og en tekstbasert kortfaktura i PDF (`FAKTURA_PDF`).
+
 ## Koble til Google Sheets
 
 1. Lag et nytt, tomt Google-regneark.

@@ -12,7 +12,7 @@ document.addEventListener('click', e => {
   if (d.rper) { ui.rper = Number(d.rper); render(); return; }
   if (d.rcat != null) { ui.rcat = d.rcat; render(); window.scrollTo(0,0); return; }
   if (d.ystep) { ui.year += Number(d.ystep); render(); return; }
-  if (d.impown) { ui.imp.owner = d.impown; render(); return; }
+  if (d.impown) { ui.imp.owner = d.impown; ui.imp.txs.forEach(t => t.who = d.impown); render(); return; }
   if (d.scope) { ui.scope = d.scope; render(); return; }
   if (d.mstep) { ui.month = addMonth(ui.month, Number(d.mstep)); ui.cat = ''; render(); return; }
   if (d.cat != null && t.closest('.chips')) { ui.cat = d.cat; render(); return; }
@@ -55,7 +55,7 @@ document.addEventListener('click', e => {
   else if (a === 'impReset') { ui.imp = null; render(); }
   else if (a === 'impDo') {
     const I_ = ui.imp, on = I_.txs.filter(t => t.on); if (!on.length) return;
-    const owner = I_.owner, added = on.map(t => ({ id: uid(), name: t.name, amount: t.amount, date: t.date, category: t.cat, owner: isAcct(owner) ? 'f' : owner, payer: isAcct(owner) ? owner : 'f', kid: '', ref: t.ref }));
+    const added = on.map(t => { const w = t.who || I_.owner; return { id: uid(), name: t.name, amount: t.amount, date: t.date, category: t.cat, owner: isAcct(w) ? 'f' : w, payer: isAcct(w) ? w : 'f', kid: '', ref: t.ref, bill: '' }; });
     on.forEach(t => { if (t.cat !== t.guess) S.settings.rules[ruleKey(t.raw)] = t.cat; });
     S.expenses.push(...added); S.sample = false; save(); ui.imp = null; ui.month = added.map(x => x.date).sort().pop().slice(0,7); goTab('forbruk');
     toast(`${added.length} kjøp importert`, () => { const ids = new Set(added.map(x => x.id)); S.expenses = S.expenses.filter(e => !ids.has(e.id)); save(); render(); });
@@ -173,6 +173,8 @@ document.addEventListener('change', e => {
   else if (t.id === 'setTok') { st.syncToken = t.value; save(true); }
   else if (t.id === 'setAuto') { st.autoSync = t.checked; save(true); }
   else if (t.id === 'impFile' && t.files[0]) {
+    const f = t.files[0];
+    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { f.arrayBuffer().then(impPdf).catch(() => toast('Filen kunne ikke leses')); return; }
     t.files[0].arrayBuffer().then(buf => { let txt; try { txt = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { txt = new TextDecoder('windows-1252').decode(buf); } impSetup(txt); render(); }).catch(() => toast('Filen kunne ikke leses'));
   }
   else if (t.dataset.map) { ui.imp.map[t.dataset.map] = Number(t.value); impBuild(); render(); }
@@ -180,6 +182,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'impHeader') { ui.imp.header = t.checked; impBuild(); render(); }
   else if (t.dataset.impchk != null) { ui.imp.txs[Number(t.dataset.impchk)].on = t.checked; const on = ui.imp.txs.filter(x => x.on); const b = document.querySelector('[data-act=impDo]'); if (b) { b.textContent = `Importer ${on.length} kjøp`; b.disabled = !on.length; } }
   else if (t.dataset.impcat != null) { ui.imp.txs[Number(t.dataset.impcat)].cat = t.value; }
+  else if (t.dataset.impwho != null) { ui.imp.txs[Number(t.dataset.impwho)].who = t.value; }
   else if (t.id === 'importFile' && t.files[0]) {
     const old = JSON.stringify(S);
     t.files[0].text().then(txt => {
