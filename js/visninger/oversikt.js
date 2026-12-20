@@ -89,7 +89,7 @@ function acctCard(mk) {
     if (now === null) return `<div class="acrow"><span>${esc(a.name)}</span><button class="link" data-act="acctStart" data-id="${esc(a.id)}">Sett startsaldo</button></div>`;
     return `<button class="acrow" data-tab="kontoer"><span>${esc(a.name)}</span><span class="num">${cur ? `<b class="${now < 0 ? 'neg' : ''}">${kr(now)}</b>` : ''}<small class="muted${eom < 0 ? ' neg' : ''}">${cur ? 'ved månedsslutt ' : `ved utgangen av ${monthName(mk)} `}${kr(eom)}</small></span></button>`;
   }).join('');
-  return `<section class="card"><h2>Kontoer <small>${cur ? 'saldo i dag' : monthName(mk)}</small></h2><div class="aclist">${rows}</div></section>`;
+  return `<section class="card" style="margin-top:14px"><h2>Kontoer <small>${cur ? 'saldo i dag' : monthName(mk)}</small></h2><div class="aclist">${rows}</div></section>`;
 }
 function billsCard(mk) {
   const bs = bills(mk, ui.scope); if (!bs.length && !(mk === curMonth() && bills(addMonth(mk, -1), ui.scope).some(b => !b.paid))) return '';
