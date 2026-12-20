@@ -34,7 +34,7 @@ function loanEst(l) {
   const last = Object.keys(bym).sort().slice(-3);
   return last.length ? Math.round(last.reduce((s,m) => s + bym[m], 0) / last.length) : l.monthly;
 }
-const loanMonthly = l => !isLent(l) && remaining(l) > 0 ? loanEst(l) : 0;
+const loanMonthly = (l, mk) => !isLent(l) && remaining(l) > 0 && (!mk || !l.start || l.start.slice(0,7) <= mk) ? loanEst(l) : 0;  // før «Første betaling» er det ingen termin
 function payoff(l) {
   const r = remaining(l); if (r <= 0) return { done: true };
   const since = addMonth(curMonth(), -6);
@@ -87,6 +87,12 @@ function part(owner, scope, mk) {
 // (part() brukes fortsatt for andel av felles gjeld og formue.)
 const flowPart = (owner, scope) => { if (isChild(owner)) owner = 'f'; return scope === 'all' ? 1 : scope === 'f' ? (owner === 'f' ? 1 : 0) : (owner === scope ? 1 : 0); };
 // Utbetalingsdato for en inntekt i måneden mk: dagen som er satt (eller den 1.), flyttet til fredagen før hvis den faller på en helg
+// Forfall på lørdag/søndag trekkes neste virkedag; havner det i neste måned, brukes fredagen før
+function workDay(mk, day) {
+  const dim = daysIn(mk), d = new Date(Number(mk.slice(0,4)), Number(mk.slice(5)) - 1, Math.min(day || 1, dim)), wd = d.getDay();
+  if (wd === 6 || wd === 0) { const fwd = d.getDate() + (wd === 6 ? 2 : 1); d.setDate(fwd <= dim ? fwd : d.getDate() - (wd === 6 ? 1 : 2)); }
+  return d.getDate();
+}
 function payDate(i, mk) {
   if (!i.due) return `${mk}-01`;
   const d = new Date(Number(mk.slice(0,4)), Number(mk.slice(5)) - 1, Math.min(i.due, daysIn(mk))), wd = d.getDay();
@@ -99,7 +105,7 @@ function calc(mk, scope) {
   const addCat = (c, v) => { if (v) r.cats[c] = (r.cats[c] || 0) + v; };
   S.income.forEach(i => r.inc += perMonth(i, mk) * flowPart(incOwner(i), scope));
   S.fixed.forEach(f => { const v = perMonth(f, mk) * flowPart(f.owner, scope); r.fix += v; addCat(f.category, v); });
-  S.loans.forEach(l => { if (isLent(l)) return; const ps = S.payments.filter(p => p.loanId === l.id && p.date.startsWith(mk)); const v = (ps.length ? ps.reduce((s,p) => s + p.amount, 0) : loanMonthly(l)) * flowPart(l.owner, scope); r.loan += v; addCat('Lån', v); });
+  S.loans.forEach(l => { if (isLent(l)) return; const ps = S.payments.filter(p => p.loanId === l.id && p.date.startsWith(mk)); const v = (ps.length ? ps.reduce((s,p) => s + p.amount, 0) : loanMonthly(l, mk)) * flowPart(l.owner, scope); r.loan += v; addCat('Lån', v); });
   S.expenses.forEach(e => { if (e.date.startsWith(mk)) { const v = e.amount * flowPart(e.owner, scope); r.vari += v; addCat(e.category, v); } });
   r.save = 0; S.savings.forEach(sv => r.save += saveMonth(sv, mk) * flowPart(sv.owner, scope));
   // Felleskassen får pengene sine fra de voksne: overføringer til felleskontoer og felles regninger, lån og sparing
@@ -184,15 +190,15 @@ function bills(mk, scope) {
     if (!f.due || f.freq === 'w' || !active(f, mk) || !billFor(f.owner, f.payer, scope)) return;
     if (f.freq === 'y' && f.dueMonth !== mo) return;
     if (f.freq === 'q' && (!f.dueMonth || ((mo - f.dueMonth) % 3 + 3) % 3 !== 0)) return;
-    out.push({ kind: 'fixed', it: f, day: Math.min(f.due, dim), amount: f.est ? f.actual[mk] ?? fixEst(f) : f.amount, est: !!f.est && f.actual[mk] == null, paid: f.paid.includes(mk) });
+    out.push({ kind: 'fixed', it: f, day: workDay(mk, f.due), amount: f.est ? f.actual[mk] ?? fixEst(f) : f.amount, est: !!f.est && f.actual[mk] == null, paid: f.paid.includes(mk) });
   });
   S.loans.forEach(l => {
-    if (!l.due || isLent(l) || remaining(l) <= 0 || !billFor(l.owner, l.payFrom, scope)) return;
-    out.push({ kind: 'loan', it: l, day: Math.min(l.due, dim), amount: loanEst(l), est: !!l.est, paid: S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)) });
+    if (!l.due || isLent(l) || remaining(l) <= 0 || (l.start && l.start.slice(0,7) > mk) || !billFor(l.owner, l.payFrom, scope)) return;
+    out.push({ kind: 'loan', it: l, day: workDay(mk, l.due), amount: loanEst(l), est: !!l.est, paid: S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)) });
   });
   S.savings.forEach(sv => { // fast sparing med trekkdag
     if (!sv.due || !(sv.monthly > 0) || !active(sv, mk) || !billFor(sv.owner, savFrom(sv), scope)) return;
-    out.push({ kind: 'saving', it: sv, day: Math.min(sv.due, dim), amount: sv.monthly, paid: S.savingtx.some(t => t.savingId === sv.id && t.date.startsWith(mk)) });
+    out.push({ kind: 'saving', it: sv, day: workDay(mk, sv.due), amount: sv.monthly, paid: S.savingtx.some(t => t.savingId === sv.id && t.date.startsWith(mk)) });
   });
   S.expenses.forEach(e => { // engangsregninger
     if (!e.bill || !e.date.startsWith(mk) || !billFor(e.owner, e.payer, scope)) return;
