@@ -85,6 +85,14 @@ function part(owner, scope, mk) {
 // Felles ser felles poster, pluss bidragene fra de voksne (r.tin). Alle = voksne + felles.
 // (part() brukes fortsatt for andel av felles gjeld og formue.)
 const flowPart = (owner, scope) => { if (isChild(owner)) owner = 'f'; return scope === 'all' ? 1 : scope === 'f' ? (owner === 'f' ? 1 : 0) : (owner === scope ? 1 : 0); };
+// Utbetalingsdato for en inntekt i måneden mk: dagen som er satt (eller den 1.), flyttet til fredagen før hvis den faller på en helg
+function payDate(i, mk) {
+  if (!i.due) return `${mk}-01`;
+  const d = new Date(Number(mk.slice(0,4)), Number(mk.slice(5)) - 1, Math.min(i.due, daysIn(mk))), wd = d.getDay();
+  if (wd === 6) d.setDate(d.getDate() - 1); else if (wd === 0) d.setDate(d.getDate() - 2);
+  return `${mk}-${pad(d.getDate())}`;
+}
+const incHits = (i, mk) => !(i.freq === 'y' || i.freq === 'q') || !i.dueMonth || (i.freq === 'y' ? i.dueMonth === Number(mk.slice(5)) : ((Number(mk.slice(5)) - i.dueMonth) % 3 + 3) % 3 === 0);
 function calc(mk, scope) {
   const r = { inc:0, fix:0, loan:0, vari:0, cats:{} };
   const addCat = (c, v) => { if (v) r.cats[c] = (r.cats[c] || 0) + v; };
@@ -126,7 +134,7 @@ function acctBal(id, upto) {
     if ((it.freq === 'y' || it.freq === 'q') && it.dueMonth) { const hit = it.freq === 'y' ? it.dueMonth === mo : ((mo - it.dueMonth) % 3 + 3) % 3 === 0; return hit && occ(it, m, it.due) ? it.amount : 0; }
     return occ(it, m, it.due) ? perMonth(it, m) : 0; };
   months.forEach(m => {
-    S.income.forEach(i => { if ((incAcct(i) || '') === id) b += recur(i, m); });
+    S.income.forEach(i => { if ((incAcct(i) || '') === id) b += recur({ ...i, due: i.due ? Number(payDate(i, m).slice(8)) : 0 }, m); });
     S.fixed.forEach(f => { if (isFelles(f.owner) && f.payer === id) b -= recur(f, m); });
   });
   S.transfers.forEach(t => { if (!inR(t.date)) return; if (t.to === id) b += t.amount; if (t.owner === id) b -= t.amount; });
