@@ -24,6 +24,7 @@ function vOversikt() {
     <div class="legend">${seg.map(([l,v,col]) => `<span><i class="dot" style="background:${col}"></i>${l} <b class="num">${kr(v)}</b>${pctOf(v)}</span>`).join('')}<span><i class="dot" style="background:var(--fill2)"></i>Til overs <b class="num">${kr(Math.max(0,c.left))}</b>${pctOf(Math.max(0,c.left))}</span></div>
   </section>
   ${billsCard(mk)}
+  ${acctCard(mk)}
   <div class="kpis">
     ${[ui.scope === 'f' ? ['bidrag','Inn',c.inc] : ['inntekt','Inntekt',c.inc],['faste','Faste utgifter',c.fix],['lan','Lån',c.loan],['forbruk','Forbruk',c.vari],['sparing','Sparing',c.save]].map(([t,l,v]) =>
       `<button class="kpi" data-tab="${t}"><span>${l}<i class="chev">${I.chev}</i></span><b class="num">${kr(v)}</b>${t === 'inntekt' || t === 'bidrag' ? '<small>&nbsp;</small>' : `<small class="muted num">${pctOf(v) ? pctOf(v).replace(/<[^>]+>/g, '') + (c.inc > 0 ? ' av inntekten' : '') : '&nbsp;'}</small>`}</button>`).join('')}
@@ -79,6 +80,17 @@ function backupBanner() {
   if (days !== null && days < 30) return '';
   return `<div class="banner"><span>Dataene ligger bare i denne nettleseren. ${days === null ? 'Du har ikke tatt sikkerhetskopi ennå.' : `Siste sikkerhetskopi var for ${days} dager siden.`}</span><span style="display:flex;gap:14px"><button class="link" data-act="export">Ta sikkerhetskopi</button><button class="link" data-tab="innst">Koble til Sheets</button></span></div>`;
 }
+// Kontoene på oversikten: saldo i dag og ved slutten av måneden (vises for Alle og Felles)
+function acctCard(mk) {
+  if (isAdult(ui.scope) || !accts().length) return '';
+  const end = `${mk}-${pad(daysIn(mk))}`, cur = mk === curMonth();
+  const rows = accts().map(a => {
+    const now = acctBal(a.id), eom = acctBal(a.id, end);
+    if (now === null) return `<div class="acrow"><span>${esc(a.name)}</span><button class="link" data-act="acctStart" data-id="${esc(a.id)}">Sett startsaldo</button></div>`;
+    return `<button class="acrow" data-tab="kontoer"><span>${esc(a.name)}</span><span class="num">${cur ? `<b class="${now < 0 ? 'neg' : ''}">${kr(now)}</b>` : ''}<small class="muted${eom < 0 ? ' neg' : ''}">${cur ? 'ved månedsslutt ' : `ved utgangen av ${monthName(mk)} `}${kr(eom)}</small></span></button>`;
+  }).join('');
+  return `<section class="card"><h2>Kontoer <small>${cur ? 'saldo i dag' : monthName(mk)}</small></h2><div class="aclist">${rows}</div></section>`;
+}
 function billsCard(mk) {
   const bs = bills(mk, ui.scope); if (!bs.length) return '';
   const open = bs.filter(b => !b.paid), paid = bs.length - open.length;
@@ -86,7 +98,7 @@ function billsCard(mk) {
   return `<section class="card" style="margin-top:14px"><h2>Regninger i ${monthName(mk)} <small class="num">${paid} av ${bs.length} betalt</small></h2>
     ${open.length ? open.slice(0,4).map(b => { const w = whenText(mk, b.day), late = mk === curMonth() && b.day < Number(today().slice(8));
       return `<div class="bill"><button class="chk" data-act="paybill" data-kind="${b.kind}" data-id="${esc(b.it.id)}" aria-pressed="false" aria-label="Merk ${esc(b.it.name)} som betalt">${I.check}</button>
-      <span class="m"><span class="bt"><span>${esc(b.it.name)}</span>${payerPill(billPayer(b))}</span><small class="${late ? 'late' : ''}">${w}${b.kind === 'loan' ? ' · lån' : ''}</small></span><b class="num">${b.est ? (b.amount ? 'ca. ' + kr(b.amount) : '<span class="muted">Varierer</span>') : kr(b.amount)}</b></div>`; }).join('')
+      <span class="m"><span class="bt"><span>${esc(b.it.name)}</span>${payerPill(billPayer(b))}</span><small class="${late ? 'late' : ''}">${w}${b.kind === 'loan' ? ' · lån' : b.kind === 'saving' ? ' · sparing' : ''}</small></span><b class="num">${b.est ? (b.amount ? 'ca. ' + kr(b.amount) : '<span class="muted">Varierer</span>') : kr(b.amount)}</b></div>`; }).join('')
       + (open.length > 4 ? `<button class="link" data-tab="faste">+ ${open.length - 4} til</button>` : '')
       + `<p class="muted small num" style="margin:10px 0 0">Gjenstår å betale: ${kr(sumOpen)}</p>`
       : `<p style="margin:0">Alle regningene for ${monthName(mk)} er betalt.</p>`}
