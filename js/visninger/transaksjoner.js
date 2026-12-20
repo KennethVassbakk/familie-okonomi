@@ -27,8 +27,8 @@ function txList(mk) {
   S.loans.forEach(l => {
     if (isLent(l)) return;
     const ps = S.payments.filter(p => p.loanId === l.id && p.date.startsWith(mk));
-    ps.forEach(p => add({ kind: 'loan', type: 'payment', it: p, title: l.name, from: P(p.payer), to: L(l.name), date: p.date, amount: p.amount, note: p.interest ? `${kr(p.interest)} i renter` : '' }));
-    if (!ps.length && loanMonthly(l, mk) > 0) add({ kind: 'loan', type: 'loan', it: l, title: l.name, from: P(l.payFrom), to: L(l.name), date: day(workDay(mk, l.due)), amount: loanEst(l), est: !!l.est, planned: true, note: 'ikke registrert' });
+    ps.forEach(p => add({ kind: 'loan', type: 'payment', it: p, title: l.name, from: P(p.payer), to: L(l.name), date: p.date, amount: p.amount, note: [p.extra ? 'ekstra' : '', p.interest ? `${kr(p.interest)} i renter` : ''].filter(Boolean).join(' · ') }));
+    if (!ps.some(p => !p.extra) && loanMonthly(l, mk) > 0) add({ kind: 'loan', type: 'loan', it: l, title: l.name, from: P(l.payFrom), to: L(l.name), date: day(workDay(mk, l.due)), amount: loanEst(l), est: !!l.est, planned: true, note: 'ikke registrert' });
   });
   S.expenses.forEach(e => { if (e.date.startsWith(mk)) add({ kind: e.bill ? 'fix' : 'exp', type: 'expense', it: e, title: e.name || e.category, from: P(isFelles(e.owner) ? e.payer : e.owner), to: L(e.category), date: e.date, amount: e.amount, planned: e.bill === 'open', note: e.bill === 'open' ? 'ikke betalt' : e.bill ? 'betalt' : '' }); });
   S.transfers.forEach(t => { if (t.date.startsWith(mk)) add({ kind: 'tr', type: 'transfer', it: t, title: t.name || 'Overføring', from: P(t.owner), to: P(t.to), date: t.date, amount: t.amount, note: t.rep || t.src ? 'fast' : '' }); });
@@ -36,8 +36,8 @@ function txList(mk) {
     const ts = S.savingtx.filter(t => t.savingId === sv.id && t.date.startsWith(mk));
     ts.forEach(t => add(t.dir === 'out'
       ? { kind: 'sav', type: 'savingtx', it: t, title: 'Uttak · ' + sv.name, from: L(sv.name), to: L('Uttak'), date: t.date, amount: t.amount }
-      : { kind: 'sav', type: 'savingtx', it: t, title: sv.name, from: t.payer === 'x' ? L('Gave') : P(t.payer), to: L(sv.name), date: t.date, amount: t.amount }));
-    if (!ts.length && savePlan(sv, mk) > 0) add({ kind: 'sav', type: 'saving', it: sv, title: sv.name, from: P(savFrom(sv)), to: L(sv.name), date: day(sv.due ? workDay(mk, sv.due) : 25), amount: sv.monthly, planned: true, note: 'ikke registrert' });
+      : { kind: 'sav', type: 'savingtx', it: t, title: sv.name, from: t.payer === 'x' ? L('Gave') : P(t.payer), to: L(sv.name), date: t.date, amount: t.amount, note: t.extra ? 'ekstra' : '' }));
+    if (!ts.some(t => !t.extra && t.payer !== 'x') && savePlan(sv, mk) > 0) add({ kind: 'sav', type: 'saving', it: sv, title: sv.name, from: P(savFrom(sv)), to: L(sv.name), date: day(sv.due ? workDay(mk, sv.due) : 25), amount: sv.monthly, planned: true, note: 'ikke registrert' });
   });
   return out.sort((a,b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title, 'nb'));
 }

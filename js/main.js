@@ -16,7 +16,7 @@ document.addEventListener('click', e => {
   if (d.scope) { ui.scope = d.scope; render(); return; }
   if (d.mstep) { ui.month = addMonth(ui.month, Number(d.mstep)); ui.cat = ''; render(); return; }
   if (d.cat != null && t.closest('.chips')) { ui.cat = d.cat; render(); return; }
-  if (d.add) { if (d.add === 'choose') chooser(); else if (d.add === 'split') openSplit(d.kid); else if (d.add === 'bill') openForm('expense', null, { bill: 'open' }); else openForm(d.add); return; }
+  if (d.add) { if (d.add === 'choose') chooser(); else if (d.add === 'split') openSplit(d.kid); else if (d.add === 'bill') openForm('expense', null, { bill: 'open' }); else if (d.add === 'xinc') openForm('income', null, { freq: 'once', date: today() }); else if (d.add === 'xsav') openForm('savingtx', null, { extra: '1' }); else if (d.add === 'xpay') openForm('payment', null, { extra: '1', interest: 0 }); else openForm(d.add); return; }
   if (d.edit) { openForm(d.edit, d.id); return; }
   if (d.own) { t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); sheetState.v[d.key || 'owner'] = d.own; refreshVis(); return; }
   if (d.bper) { ui.bper = d.bper; render(); return; }
@@ -125,7 +125,7 @@ document.addEventListener('click', e => {
   }
   else if (a === 'saveAll') {
     const mk = ui.month, dateFor = sv => sv.due ? `${mk}-${pad(workDay(mk, sv.due))}` : mk === curMonth() ? today() : mk + '-25';
-    const todo = filt(S.savings).filter(sv => savePlan(sv, mk) > 0 && !S.savingtx.some(t => t.savingId === sv.id && t.date.startsWith(mk)));
+    const todo = filt(S.savings).filter(sv => savePlan(sv, mk) > 0 && !S.savingtx.some(t => t.savingId === sv.id && !t.extra && t.date.startsWith(mk)));
     if (!todo.length) { toast('Månedens sparing er allerede registrert'); return; }
     confirmSheet('Registrere sparing?', `Legger inn ${todo.length} innskudd for ${monthName(mk)} med planlagt beløp, trukket fra kontoen som er valgt på hver sparing. Du kan endre hvert enkelt etterpå.`, 'Registrer', () => {
       const added = todo.map(sv => ({ id: uid(), savingId: sv.id, dir: 'in', payer: savFrom(sv), amount: sv.monthly, date: dateFor(sv), name: '' }));
@@ -143,7 +143,7 @@ document.addEventListener('click', e => {
   }
   else if (a === 'payAll') {
     const mk = ui.month, date = mk === curMonth() ? today() : mk + '-20';
-    const open = filt(S.loans).filter(l => remaining(l) > 0 && !S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)));
+    const open = filt(S.loans).filter(l => remaining(l) > 0 && !S.payments.some(p => p.loanId === l.id && !p.extra && p.date.startsWith(mk)));
     const todo = open.filter(l => !l.est), varies = open.length - todo.length; // lån med varierende beløp registreres ett og ett
     if (!todo.length) { toast(varies ? 'Lån med varierende beløp registreres ett og ett' : 'Alle terminer for ' + monthName(mk) + ' er registrert'); return; }
     confirmSheet('Registrere terminer?', `Legger inn ${todo.length} innbetaling${todo.length > 1 ? 'er' : ''} for ${monthName(mk)} med terminbeløpet og anslåtte renter. Du kan endre hver enkelt etterpå.${varies ? ` ${varies} lån med varierende beløp er ikke med, de registrerer du ett og ett.` : ''}`, 'Registrer', () => {
