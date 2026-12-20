@@ -229,3 +229,12 @@ details summary{cursor:pointer;color:var(--blue);font-weight:600;padding:10px 0;
 /* Prosent av inntekten i fargeforklaringen */
 .legend .pct{color:var(--ink2);font-size:.9em;margin-left:4px;font-variant-numeric:tabular-nums}
 .kpi small{font-size:12.5px}
+
+/* Kontoer på oversikten */
+.aclist{display:grid}
+.acrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;border-top:.5px solid var(--sep)}
+.aclist>.acrow:first-child{border-top:0}
+.acrow>span:last-child{display:grid;justify-items:end;gap:1px}
+.acrow b{font-size:17px}
+.acrow small{font-size:12.5px}
+.acrow .neg,.acrow b.neg{color:var(--red)}
