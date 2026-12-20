@@ -12,7 +12,9 @@ function txList(mk) {
   S.income.forEach(i => {
     const to = P(incAcct(i) || i.owner), base = { kind: 'inc', type: 'income', it: i, title: i.name, from: L(i.category), to };
     if (i.freq === 'once') { if (String(i.date).startsWith(mk)) add({ ...base, date: i.date, amount: i.amount }); return; }
-    if (active(i, mk)) add({ ...base, date: day(i.due), amount: perMonth(i, mk), note: i.freq === 'm' ? '' : FREQ[i.freq].l.toLowerCase() + ', fordelt' });
+    if (!active(i, mk)) return;
+    if ((i.freq === 'y' || i.freq === 'q') && i.dueMonth) { if (incHits(i, mk)) add({ ...base, date: payDate(i, mk), amount: i.amount, note: FREQ[i.freq].l.toLowerCase() }); return; }
+    add({ ...base, date: payDate(i, mk), amount: perMonth(i, mk), note: i.freq === 'm' ? '' : FREQ[i.freq].l.toLowerCase() + ', fordelt' });
   });
   S.fixed.forEach(f => {
     if (!active(f, mk)) return;

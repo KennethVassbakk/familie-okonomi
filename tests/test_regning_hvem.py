@@ -10,7 +10,7 @@ async def main():
         await pg.goto(APP); await pg.wait_for_timeout(300)
         ev = pg.evaluate; res = []
         def check(name, got, want): res.append((name, got == want, got, want))
-        await ev("()=>{const a=adults();S.fixed.forEach(f=>f.due=0);S.loans.forEach(l=>l.due=0);S.fixed.push({id:'p1',name:'Mobil',owner:a[0].id,payer:'f',amount:399,freq:'m',due:27,category:'Abonnement',paid:[],kid:'',actual:{},est:''},{id:'p2',name:'Strøm',owner:'f',payer:a[1].id,amount:900,freq:'m',due:27,category:'Strøm',paid:[],kid:'',actual:{},est:''},{id:'p3',name:'Husleie',owner:'f',payer:'f',amount:5000,freq:'m',due:27,category:'Bolig',paid:[],kid:'',actual:{},est:''});S.loans.find(l=>l.id==='xbolig').due=27;Object.assign(S,normalize(S));render();}")
+        await ev("()=>{const a=adults();S.fixed.forEach(f=>f.due=0);S.loans.forEach(l=>l.due=0);S.fixed.push({id:'p1',name:'Mobil',owner:a[0].id,payer:'f',amount:399,freq:'m',due:27,category:'Abonnement',paid:[],kid:'',actual:{},est:''},{id:'p2',name:'Strøm',owner:'f',payer:a[1].id,amount:900,freq:'m',due:27,category:'Strøm',paid:[],kid:'',actual:{},est:''},{id:'p3',name:'Husleie',owner:'f',payer:'f',amount:5000,freq:'m',due:27,category:'Bolig',paid:[],kid:'',actual:{},est:''});S.loans.find(l=>l.id==='xbolig').due=27;S.payments=S.payments.filter(p=>!(p.loanId==='xbolig'&&p.date.startsWith(curMonth())));Object.assign(S,normalize(S));render();}")
         await pg.wait_for_timeout(300)
         pills = await ev("Object.fromEntries([...document.querySelectorAll('.bill')].map(b=>[b.querySelector('.bt span').textContent,b.querySelector('.pill').textContent]))")
         A = await ev("adults().map(p=>p.name)")
