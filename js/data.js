@@ -31,18 +31,18 @@ function normalize(d) {
   // kid: '' (ingen), 'both' (alle barna) eller en kommaliste med barn, f.eks. 'k0,k2'
   const kidFix = v => { if (v == null || v === '') return ''; v = String(v); if (v === 'both') return v; return [...new Set(v.split(',').map(x => x.trim()).map(x => /^\d+$/.test(x) ? 'k' + x : x).filter(x => kidIds.has(x)))].join(','); };
   const base = r => ({ ...r, id: String(r.id || uid()), name: String(r.name ?? ''), owner: ids.has(r.owner) || r.owner === 'f' ? r.owner : 'f', amount: n(r.amount) });
-  arr('income', r => ({ ...base(r), start: r.start ? String(r.start).slice(0,10) : '', end: r.end ? String(r.end).slice(0,10) : '', to: acctIds.includes(r.to) ? r.to : '', category: r.category || 'Annet', freq: FREQ[r.freq] ? r.freq : 'm', date: r.date ? String(r.date).slice(0,10) : '', due: Math.min(31, Math.max(0, Math.round(n(r.due)) || 0)), dueMonth: Math.min(12, Math.max(0, Math.round(n(r.dueMonth)) || 0)) }));
+  arr('income', r => ({ ...base(r), start: r.start ? String(r.start).slice(0,10) : '', end: r.end ? String(r.end).slice(0,10) : '', to: acctIds.includes(r.to) ? r.to : '', category: r.category || 'Annet', freq: FREQ[r.freq] ? r.freq : 'm', date: r.date ? String(r.date).slice(0,10) : '', due: Math.min(31, Math.max(0, Math.round(n(r.due)) || 0)), dueMonth: Math.min(12, Math.max(0, Math.round(n(r.dueMonth)) || 0)), est: [true, 1, '1', 'true', 'TRUE'].includes(r.est) ? '1' : '', actual: Object.fromEntries(Object.entries(obj(r.actual)).filter(([m, v]) => /^\d{4}-\d{2}$/.test(m) && n(v) > 0).map(([m, v]) => [m, n(v)])) }));
   arr('fixed', r => ({ ...base(r), start: r.start ? String(r.start).slice(0,10) : '', end: r.end ? String(r.end).slice(0,10) : '', freq: FREQ[r.freq] && r.freq !== 'once' ? r.freq : 'm', category: r.category || 'Annet', kid: kidFix(r.kid), due: Math.min(31, Math.max(0, Math.round(n(r.due)))), dueMonth: Math.min(12, Math.max(0, Math.round(n(r.dueMonth)))), paid: list(r.paid).map(String), est: [true, 1, '1', 'true', 'TRUE'].includes(r.est) ? '1' : '', actual: Object.fromEntries(Object.entries(obj(r.actual)).filter(([m, v]) => /^\d{4}-\d{2}$/.test(m) && n(v) > 0).map(([m, v]) => [m, n(v)])) }));
   arr('expenses', r => ({ ...base(r), date: String(r.date || today()).slice(0,10), category: r.category || 'Annet', kid: kidFix(r.kid), bill: r.bill === 'open' || r.bill === 'paid' ? r.bill : '' }));  // bill: engangsregning, ubetalt (open) eller betalt (paid)
-  arr('loans', r => ({ ...base(r), kind: r.kind === 'private' ? 'private' : 'bank', dir: r.dir === 'lent' ? 'lent' : 'owe', type: r.type || 'Annet', lender: String(r.lender ?? ''), original: n(r.original), balance: n(r.balance), rate: n(r.rate), monthly: n(r.monthly), est: [true, 1, '1', 'true', 'TRUE'].includes(r.est) ? '1' : '', payFrom: r.payFrom, due: Math.min(31, Math.max(0, Math.round(n(r.due)))), rates: list(r.rates).map(x => ({ date: String(x.date || ''), from: n(x.from), to: n(x.to) })) }));
-  arr('payments', r => ({ u: n(r.u), id: String(r.id || uid()), loanId: String(r.loanId ?? ''), date: String(r.date || today()).slice(0,10), amount: n(r.amount), interest: n(r.interest), payer: r.payer }));
+  arr('loans', r => ({ ...base(r), start: r.start ? String(r.start).slice(0,10) : '', kind: r.kind === 'private' ? 'private' : 'bank', dir: r.dir === 'lent' ? 'lent' : 'owe', type: r.type || 'Annet', lender: String(r.lender ?? ''), original: n(r.original), balance: n(r.balance), rate: n(r.rate), monthly: n(r.monthly), est: [true, 1, '1', 'true', 'TRUE'].includes(r.est) ? '1' : '', payFrom: r.payFrom, due: Math.min(31, Math.max(0, Math.round(n(r.due)))), rates: list(r.rates).map(x => ({ date: String(x.date || ''), from: n(x.from), to: n(x.to) })) }));
+  arr('payments', r => ({ u: n(r.u), id: String(r.id || uid()), loanId: String(r.loanId ?? ''), date: String(r.date || today()).slice(0,10), amount: n(r.amount), interest: n(r.interest), payer: r.payer, extra: [true, 1, '1'].includes(r.extra) ? '1' : '' }));
   out.payments.forEach(p => { if (!okPayer(p.payer)) { const l = out.loans.find(x => x.id === p.loanId); p.payer = l && adultIds.includes(l.owner) ? l.owner : 'f'; } });
   ['fixed','expenses'].forEach(k => out[k].forEach(x => { if (!okPayer(x.payer)) x.payer = 'f'; }));
   out.loans.forEach(l => { if (!okPayer(l.payFrom)) l.payFrom = adultIds.includes(l.owner) ? l.owner : 'f'; });
   arr('savings', r => ({ ...base(r), type: SAVETYPES.includes(r.type) ? r.type : 'Annet', balance: n(r.balance), goal: n(r.goal), goalDate: r.goalDate ? String(r.goalDate).slice(0,10) : '', monthly: n(r.monthly), due: Math.min(31, Math.max(0, Math.round(n(r.due)) || 0)), start: r.start ? String(r.start).slice(0,10) : '', end: r.end ? String(r.end).slice(0,10) : '', kid: kidFix(r.kid), payFrom: okPayer(r.payFrom) ? r.payFrom : adultIds.includes(r.owner) ? r.owner : 'f' }));
-  arr('savingtx', r => ({ u: n(r.u), group: r.group || undefined, id: String(r.id || uid()), savingId: String(r.savingId ?? ''), date: String(r.date || today()).slice(0,10), amount: Math.abs(n(r.amount)), dir: r.dir === 'out' ? 'out' : 'in', payer: okPayer(r.payer) || r.payer === 'x' ? r.payer : 'f', name: String(r.name ?? '') }));
+  arr('savingtx', r => ({ u: n(r.u), group: r.group || undefined, id: String(r.id || uid()), savingId: String(r.savingId ?? ''), date: String(r.date || today()).slice(0,10), amount: Math.abs(n(r.amount)), dir: r.dir === 'out' ? 'out' : 'in', payer: okPayer(r.payer) || r.payer === 'x' ? r.payer : 'f', name: String(r.name ?? '') , extra: [true, 1, '1'].includes(r.extra) ? '1' : '' }));
   arr('assets', r => ({ ...base(r), type: ASSETTYPES.includes(r.type) ? r.type : 'Annet', value: n(r.value), updated: r.updated ? String(r.updated).slice(0,10) : today() }));
-  arr('transfers', r => ({ u: n(r.u), id: String(r.id || uid()), owner: adultIds.includes(r.owner) || acctIds.includes(r.owner) ? r.owner : adultIds[0], to: acctIds.includes(r.to) ? r.to : 'f', amount: n(r.amount), date: String(r.date || today()).slice(0,10), name: String(r.name ?? ''), rep: r.rep === 'm' ? 'm' : '', src: String(r.src ?? ''), skip: list(r.skip).map(String) }));
+  arr('transfers', r => ({ u: n(r.u), id: String(r.id || uid()), owner: adultIds.includes(r.owner) || acctIds.includes(r.owner) ? r.owner : adultIds[0], to: acctIds.includes(r.to) ? r.to : 'f', amount: n(r.amount), date: String(r.date || today()).slice(0,10), name: String(r.name ?? ''), rep: ['m','q','y'].includes(r.rep) ? r.rep : '', end: r.end ? String(r.end).slice(0,10) : '', repFrom: /^\d{4}-\d{2}$/.test(String(r.repFrom ?? '')) ? String(r.repFrom) : '', src: String(r.src ?? ''), skip: list(r.skip).map(String) }));
   return out;
 }
 
@@ -147,10 +147,13 @@ buildSnap();
    får en kopi med id «<mal-id>-<måned>», så flere enheter lager den samme raden. Sletter man en kopi, legges måneden i malens skip. */
 function fillRecurring() {
   const cm = curMonth(), have = new Set(S.transfers.map(t => t.id)), added = [];
-  S.transfers.filter(t => t.rep === 'm').forEach(t => {
-    for (let m = addMonth(t.date.slice(0,7), 1); m <= cm; m = addMonth(m, 1)) {
+  const STEP = { m: 1, q: 3, y: 12 };
+  S.transfers.filter(t => STEP[t.rep]).forEach(t => {
+    const last = t.end ? t.end.slice(0,7) : cm;  // «Gjentas til»
+    for (let m = addMonth(t.date.slice(0,7), STEP[t.rep]); m <= cm && m <= last; m = addMonth(m, STEP[t.rep])) {
       const id = `${t.id}-${m}`;
-      if (have.has(id) || (t.skip || []).includes(m)) continue;
+      // repFrom: måneden gjentakelsen ble skrudd på igjen; måneder før det fylles ikke inn
+      if (have.has(id) || (t.skip || []).includes(m) || (t.repFrom && m < t.repFrom)) continue;
       added.push({ id, owner: t.owner, to: t.to, amount: t.amount, date: `${m}-${pad(Math.min(Number(t.date.slice(8)), daysIn(m)))}`, name: t.name, rep: '', src: t.id, skip: [] });
     }
   });

@@ -23,7 +23,7 @@ async def main():
         # vises i regninger og kan hakes av
         check('i regninger', await ev(f"bills(curMonth(),'all').some(b=>b.kind==='saving'&&b.it.id==='xbarn'&&!b.paid)"), True)
         await pg.click('[data-act=paybill][data-kind=saving][data-id=xbarn]'); await w()
-        check('innskudd registrert på trekkdagen', await ev("S.savingtx.filter(t=>t.savingId==='xbarn'&&t.date.startsWith(curMonth())).map(t=>[t.date.slice(8),t.payer])"), [['05', await ev(f"savFrom({sv})")]])
+        check('innskudd registrert på trekkdagen', await ev("S.savingtx.filter(t=>t.savingId==='xbarn'&&t.date.startsWith(curMonth())).map(t=>[t.date.slice(8),t.payer])"), [[await ev("pad(workDay(curMonth(),5))"), await ev(f"savFrom({sv})")]])
         check('betalt', await ev(f"bills(curMonth(),'all').find(b=>b.kind==='saving'&&b.it.id==='xbarn').paid"), True)
         await pg.click('#toastundo'); await w()
         check('angre', await ev("S.savingtx.some(t=>t.savingId==='xbarn'&&t.date.startsWith(curMonth()))"), False)
@@ -31,7 +31,7 @@ async def main():
         await ev("()=>{const m=addMonth(curMonth(),3);ui.month=m;render();const b=document.createElement('button');b.dataset.act='saveAll';document.body.appendChild(b);b.click();b.remove()}"); await w()
         if await ev("!!document.querySelector('[data-act=confirmYes]')"): await pg.click('[data-act=confirmYes]'); await w()
         check('saveAll hopper over utløpt', await ev("S.savingtx.some(t=>t.savingId==='xbarn'&&t.date.startsWith(addMonth(curMonth(),3)))"), False)
-        check('transaksjon på trekkdag', await ev("txList(curMonth()).find(t=>t.type==='saving'&&t.it.id==='xbarn')?.date.slice(8)"), '05')
+        check('transaksjon på trekkdag', await ev("txList(curMonth()).find(t=>t.type==='saving'&&t.it.id==='xbarn')?.date.slice(8)"), await ev("pad(workDay(curMonth(),5))"))
         for name, ok, got, want in res: print('OK ' if ok else 'FEIL', name, '' if ok else f'fikk {got}, ventet {want}')
         print(errs); await b.close()
 asyncio.run(main())

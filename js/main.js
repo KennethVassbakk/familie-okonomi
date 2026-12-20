@@ -5,6 +5,7 @@ document.addEventListener('click', e => {
   if (d.nav || d.tab) {
     if ($('#scrim')) closeSheet();
     goTab(d.nav ? (SUBS[d.nav] ? ui.last[d.nav] : d.nav) : d.tab); return; }
+  if (d.act === 'incActual') { const i = S.income.find(x => x.id === d.id); if (i) openActual(i, ui.month); return; }
   if (d.tacc !== undefined) { ui.tacc = d.tacc; render(); return; }
   if (d.more) { ui.open[d.more] = !ui.open[d.more]; render(); return; }
   if (d.budget) { openBudget(d.budget); return; }
@@ -15,7 +16,7 @@ document.addEventListener('click', e => {
   if (d.scope) { ui.scope = d.scope; render(); return; }
   if (d.mstep) { ui.month = addMonth(ui.month, Number(d.mstep)); ui.cat = ''; render(); return; }
   if (d.cat != null && t.closest('.chips')) { ui.cat = d.cat; render(); return; }
-  if (d.add) { if (d.add === 'choose') chooser(); else if (d.add === 'split') openSplit(d.kid); else if (d.add === 'bill') openForm('expense', null, { bill: 'open' }); else openForm(d.add); return; }
+  if (d.add) { if (d.add === 'choose') chooser(); else if (d.add === 'split') openSplit(d.kid); else if (d.add === 'bill') openForm('expense', null, { bill: 'open' }); else if (d.add === 'xinc') openForm('income', null, { freq: 'once', date: today() }); else if (d.add === 'xsav') openForm('savingtx', null, { extra: '1' }); else if (d.add === 'xpay') openForm('payment', null, { extra: '1', interest: 0 }); else openForm(d.add); return; }
   if (d.edit) { openForm(d.edit, d.id); return; }
   if (d.own) { t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); sheetState.v[d.key || 'owner'] = d.own; refreshVis(); return; }
   if (d.bper) { ui.bper = d.bper; render(); return; }
@@ -37,7 +38,7 @@ document.addEventListener('click', e => {
   else if (a === 'clearBudget') { const old = { ...S.settings.budgets }; S.settings.budgets = {}; save(); render(); toast('Alle budsjetter er fjernet', () => { S.settings.budgets = old; save(); render(); }); }
   else if (a === 'paybill') {
     const mk = ui.month;
-    if (d.kind === 'saving') { const sv = S.savings.find(x => x.id === d.id); if (!sv) return; const t = { id: uid(), savingId: sv.id, dir: 'in', payer: savFrom(sv), amount: sv.monthly, date: `${mk}-${pad(Math.min(sv.due || 1, daysIn(mk)))}`, name: '' }; S.savingtx.push(t); save(); render(); toast(`${sv.name}: ${kr(sv.monthly)} registrert`, () => { S.savingtx = S.savingtx.filter(x => x.id !== t.id); save(); render(); }); return; }
+    if (d.kind === 'saving') { const sv = S.savings.find(x => x.id === d.id); if (!sv) return; const t = { id: uid(), savingId: sv.id, dir: 'in', payer: savFrom(sv), amount: sv.monthly, date: `${mk}-${pad(workDay(mk, sv.due || 1))}`, name: '' }; S.savingtx.push(t); save(); render(); toast(`${sv.name}: ${kr(sv.monthly)} registrert`, () => { S.savingtx = S.savingtx.filter(x => x.id !== t.id); save(); render(); }); return; }
     if (d.kind === 'expense') { const e = S.expenses.find(x => x.id === d.id); if (!e) return; e.bill = 'paid'; save(); render(); toast(`${e.name || 'Regningen'} er merket som betalt`, () => { e.bill = 'open'; save(); render(); }); return; }
     if (d.kind === 'fixed') { const f = S.fixed.find(x => x.id === d.id); if (!f) return; if (f.est) { openActual(f, mk); return; } f.paid = [...f.paid.filter(m => m !== mk), mk]; save(); render(); toast(`${f.name} er merket som betalt`, () => { f.paid = f.paid.filter(m => m !== mk); save(); render(); }); }
     else { const l = S.loans.find(x => x.id === d.id); if (!l) return;
@@ -123,8 +124,8 @@ document.addEventListener('click', e => {
     toast('Sikkerhetskopi lastet ned');
   }
   else if (a === 'saveAll') {
-    const mk = ui.month, dateFor = sv => sv.due ? `${mk}-${pad(Math.min(sv.due, daysIn(mk)))}` : mk === curMonth() ? today() : mk + '-25';
-    const todo = filt(S.savings).filter(sv => savePlan(sv, mk) > 0 && !S.savingtx.some(t => t.savingId === sv.id && t.date.startsWith(mk)));
+    const mk = ui.month, dateFor = sv => sv.due ? `${mk}-${pad(workDay(mk, sv.due))}` : mk === curMonth() ? today() : mk + '-25';
+    const todo = filt(S.savings).filter(sv => savePlan(sv, mk) > 0 && !S.savingtx.some(t => t.savingId === sv.id && !t.extra && t.date.startsWith(mk)));
     if (!todo.length) { toast('Månedens sparing er allerede registrert'); return; }
     confirmSheet('Registrere sparing?', `Legger inn ${todo.length} innskudd for ${monthName(mk)} med planlagt beløp, trukket fra kontoen som er valgt på hver sparing. Du kan endre hvert enkelt etterpå.`, 'Registrer', () => {
       const added = todo.map(sv => ({ id: uid(), savingId: sv.id, dir: 'in', payer: savFrom(sv), amount: sv.monthly, date: dateFor(sv), name: '' }));
@@ -142,7 +143,7 @@ document.addEventListener('click', e => {
   }
   else if (a === 'payAll') {
     const mk = ui.month, date = mk === curMonth() ? today() : mk + '-20';
-    const open = filt(S.loans).filter(l => remaining(l) > 0 && !S.payments.some(p => p.loanId === l.id && p.date.startsWith(mk)));
+    const open = filt(S.loans).filter(l => remaining(l) > 0 && !S.payments.some(p => p.loanId === l.id && !p.extra && p.date.startsWith(mk)));
     const todo = open.filter(l => !l.est), varies = open.length - todo.length; // lån med varierende beløp registreres ett og ett
     if (!todo.length) { toast(varies ? 'Lån med varierende beløp registreres ett og ett' : 'Alle terminer for ' + monthName(mk) + ' er registrert'); return; }
     confirmSheet('Registrere terminer?', `Legger inn ${todo.length} innbetaling${todo.length > 1 ? 'er' : ''} for ${monthName(mk)} med terminbeløpet og anslåtte renter. Du kan endre hver enkelt etterpå.${varies ? ` ${varies} lån med varierende beløp er ikke med, de registrerer du ett og ett.` : ''}`, 'Registrer', () => {

@@ -92,10 +92,18 @@ function acctCard(mk) {
   return `<section class="card"><h2>Kontoer <small>${cur ? 'saldo i dag' : monthName(mk)}</small></h2><div class="aclist">${rows}</div></section>`;
 }
 function billsCard(mk) {
-  const bs = bills(mk, ui.scope); if (!bs.length) return '';
+  const bs = bills(mk, ui.scope); if (!bs.length && !(mk === curMonth() && bills(addMonth(mk, -1), ui.scope).some(b => !b.paid))) return '';
   const open = bs.filter(b => !b.paid), paid = bs.length - open.length;
   const sumOpen = open.reduce((s,b) => s + b.amount, 0);
-  return `<section class="card" style="margin-top:14px"><h2>Regninger i ${monthName(mk)} <small class="num">${paid} av ${bs.length} betalt</small></h2>
+  // forfalt og ikke haket av: denne måneden før i dag, og hele forrige måned
+  let warn = '';
+  if (mk === curMonth()) {
+    const td = Number(today().slice(8)), late = open.filter(b => b.day < td), pm = addMonth(mk, -1), prev = bills(pm, ui.scope).filter(b => !b.paid);
+    const names = a => a.slice(0,3).map(b => esc(b.it.name)).join(', ') + (a.length > 3 ? ` og ${a.length - 3} til` : '');
+    if (late.length) warn += `<p class="billwarn">${late.length === 1 ? 'Én har' : `${late.length} har`} passert forfall uten å være haket av: ${names(late)}.</p>`;
+    if (prev.length) warn += `<p class="billwarn">${prev.length === 1 ? 'Én' : prev.length} fra ${monthName(pm)} er ikke haket av: ${names(prev)}. <button class="link" data-mstep="-1">Gå til ${monthName(pm)}</button></p>`;
+  }
+  return `<section class="card" style="margin-top:14px"><h2>Regninger i ${monthName(mk)} <small class="num">${paid} av ${bs.length} betalt</small></h2>${warn}
     ${open.length ? open.slice(0,4).map(b => { const w = whenText(mk, b.day), late = mk === curMonth() && b.day < Number(today().slice(8));
       return `<div class="bill"><button class="chk" data-act="paybill" data-kind="${b.kind}" data-id="${esc(b.it.id)}" aria-pressed="false" aria-label="Merk ${esc(b.it.name)} som betalt">${I.check}</button>
       <span class="m"><span class="bt"><span>${esc(b.it.name)}</span>${payerPill(billPayer(b))}</span><small class="${late ? 'late' : ''}">${w}${b.kind === 'loan' ? ' · lån' : b.kind === 'saving' ? ' · sparing' : ''}</small></span><b class="num">${b.est ? (b.amount ? 'ca. ' + kr(b.amount) : '<span class="muted">Varierer</span>') : kr(b.amount)}</b></div>`; }).join('')
@@ -106,7 +114,7 @@ function billsCard(mk) {
 }
 function formueCard(mk) {
   const w = netWorth(ui.scope, mk);
-  const mon = S.loans.reduce((s,l) => s + loanMonthly(l) * part(l.owner, ui.scope, mk), 0);
+  const mon = S.loans.reduce((s,l) => s + loanMonthly(l, mk) * part(l.owner, ui.scope, mk), 0);
   const nextDone = S.loans.filter(l => !isLent(l) && part(l.owner, ui.scope, mk) > 0).map(l => ({ l, p: payoff(l) })).filter(x => x.p && x.p.months).sort((a,b) => a.p.months - b.p.months)[0];
   return `<section class="card"><h2>Formue <small>${ui.scope === 'all' ? 'husholdningen' : esc(ownerName(ui.scope))}</small></h2>
     <div class="muted small">Nettoformue</div><div class="num" style="font-size:30px;font-weight:700;letter-spacing:-.02em">${kr(w.net)}</div>
