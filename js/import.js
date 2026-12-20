@@ -1,5 +1,6 @@
 /* ---------- Import fra bank ---------- */
 const KEYWORDS = [
+  [/kredittkort|kortfaktura|bank norwegian|re:?member|sas eurobonus|trumf visa|coop mastercard|komplett bank|instabank|santander|ikano|collector|resurs|klarna/, 'Kredittkort'],
   [/rema|kiwi|meny|coop|extra|obs\b|bunnpris|joker|spar\b|europris|matkroken|oda\b|bama|mat\b/, 'Mat'],
   [/circle k|esso|shell|uno-?x|st1|yx\b|ruter|vy\b|atb|skyss|kolumbus|bompenger|autopass|easypark|apcoa|onepark|flytoget|sas\b|norwegian|widerøe|taxi|bolt|uber|verksted|dekk/, 'Transport'],
   [/apotek|vitus|boots|lege|tannlege|legevakt|optiker|specsavers|fysio/, 'Helse'],
@@ -52,8 +53,8 @@ function parseDate(s) {
   if ((m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/))) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${pad(m[2])}-${pad(m[1])}`; }
   return '';
 }
-function impSetup(text) {
-  const rows = parseCSV(text); if (!rows.length) { toast('Fant ingen rader i filen'); return; }
+function impSetup(text, src) {
+  const rows = Array.isArray(text) ? text : parseCSV(text); if (!rows.length) { toast('Fant ingen rader i filen'); return; }
   const h0 = rows[0], header = h0.every(c => !parseDate(c) && isNaN(parseAmt(c)) || /[a-zæøå]/i.test(c)) && h0.some(c => /[a-zæøå]/i.test(c));
   const map = { date: -1, desc: -1, amount: -1, out: -1, in: -1 };
   if (header) h0.forEach((c, i) => { const l = c.toLowerCase();
@@ -69,8 +70,44 @@ function impSetup(text) {
   if (map.desc < 0) { let best = -1, bl = 0; for (let i = 0; i < cols; i++) { if ([map.date, map.amount, map.out, map.in].includes(i)) continue; const L = body.slice(0,30).reduce((s,r) => s + (r[i] || '').length, 0); if (L > bl) { bl = L; best = i; } } map.desc = best; }
   const vals = map.amount >= 0 ? body.map(r => parseAmt(r[map.amount])).filter(v => !isNaN(v) && v) : [];
   const negExp = vals.some(v => v < 0) ? vals.filter(v => v < 0).length >= vals.filter(v => v > 0).length : false;
-  ui.imp = { rows, header, map, negExp, owner: 'f', payer: 'f', txs: [] };
+  ui.imp = { rows, header, map, negExp, owner: 'f', payer: 'f', txs: [], src: src || 'csv' };
   impBuild();
+}
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise((ok, fail) => { const V = '3.11.174', s = document.createElement('script');
+    s.src = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${V}/pdf.min.js`;
+    s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${V}/pdf.worker.min.js`; ok(pdfjsLib); };
+    s.onerror = () => fail(new Error('pdf.js')); document.head.appendChild(s); });
+}
+async function pdfLines(buf) {
+  const lib = await loadPdfJs(), doc = await lib.getDocument({ data: buf }).promise, lines = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const items = (await (await doc.getPage(p)).getTextContent()).items.filter(it => it.str.trim());
+    const rows = [];  // samle tekstbiter med (nesten) samme høyde til én linje
+    items.forEach(it => { const y = it.transform[5], r = rows.find(r => Math.abs(r.y - y) < 3); r ? r.it.push(it) : rows.push({ y, it: [it] }); });
+    rows.sort((a,b) => b.y - a.y).forEach(r => lines.push(r.it.sort((a,b) => a.transform[4] - b.transform[4]).map(i => i.str.trim()).join('  ')));
+  }
+  return lines;
+}
+// En linje på en kortfaktura: dato (ev. to datoer), beskrivelse og beløp til slutt (ev. med valutabeløp i mellom)
+function invoiceRows(lines) {
+  const out = [['Dato', 'Beskrivelse', 'Beløp']], td = today(), AMT = /(-?\s?\d{1,3}(?:[ .\u00a0]\d{3})*,\d{2}\s?-?)\s*(?:kr|nok)?\s*$/i;
+  lines.forEach(l => {
+    const m = l.match(/^\s*(\d{1,2}\.\d{1,2}(?:\.\d{2,4})?)\s+(?:\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\s+)?(.*)$/); if (!m) return;
+    const a = m[2].match(AMT); if (!a) return;
+    let d = m[1]; if (d.split('.').length === 2) { const y = Number(td.slice(0,4)), c = `${d}.${y}`; d = parseDate(c) > td ? `${d}.${y - 1}` : c; }
+    const desc = m[2].slice(0, a.index).replace(/\b(NOK|SEK|EUR|USD|DKK|GBP)\s*-?[\d .,]+\s*$/i, '').replace(/-?[\d .]+,\d{2}\s*(NOK|SEK|EUR|USD|DKK|GBP)?\s*$/i, '').trim();
+    if (!desc || /^(saldo|sum|totalt|forfall|minste|å betale|overført)/i.test(desc)) return;
+    out.push([d, desc, a[1].replace(/\s/g, '')]);
+  });
+  return out;
+}
+async function impPdf(buf) {
+  let lines; try { lines = await pdfLines(buf); } catch { toast('PDF-en kunne ikke leses. Prøv igjen med nett, eller bruk CSV.'); return; }
+  const rows = invoiceRows(lines);
+  if (rows.length < 2) { toast('Fant ingen kjøp i PDF-en. Er det en skannet faktura, må du bruke CSV.'); return; }
+  impSetup(rows, 'pdf'); render();
 }
 function impBuild() {
   const I_ = ui.imp, body = I_.header ? I_.rows.slice(1) : I_.rows, mp = I_.map; let skipped = 0, bad = 0;
@@ -83,20 +120,20 @@ function impBuild() {
     else { bad++; return; }
     const raw = r[mp.desc] || '', name = cleanDesc(raw), ref = `${date}|${amt}|${raw}`;
     const dup = S.expenses.some(e => e.ref === ref || (e.date === date && Math.abs(e.amount - amt) < .5 && e.name.toLowerCase() === name.toLowerCase()));
-    const cat = guessCat(raw);
-    I_.txs.push({ date, amount: amt, raw, name, ref, cat, guess: cat, on: !dup, dup });
+    const cat = guessCat(raw), card = cat === 'Kredittkort' && I_.src === 'csv';  // betaling av kortregningen i en kontoutskrift
+    I_.txs.push({ date, amount: amt, raw, name, ref, cat, guess: cat, on: !dup && !card, dup, card, who: I_.owner });
   });
   I_.skipped = skipped; I_.bad = bad;
   I_.txs.sort((a,b) => b.date.localeCompare(a.date));
 }
 function vImport() {
-  let h = head('Importer fra bank', { back: true, sub: '' });
+  let h = head('Importer kjøp', { back: true, sub: '' });
   const I_ = ui.imp;
   if (!I_) return h + `<section class="card"><h2>1. Last opp transaksjoner</h2>
-    <p style="margin:0 0 12px">Eksporter transaksjonene fra nettbanken som en CSV-fil og velg den her. Filen leses bare i nettleseren din og sendes ikke noe sted.</p>
-    <label class="btn pri" style="display:inline-flex;align-items:center;cursor:pointer">Velg CSV-fil<input type="file" id="impFile" accept=".csv,.txt,text/csv" hidden></label>
+    <p style="margin:0 0 12px">Velg en kontoutskrift fra nettbanken som CSV-fil, eller en kredittkortfaktura som PDF. Filen leses bare i nettleseren din og sendes ikke noe sted.</p>
+    <label class="btn pri" style="display:inline-flex;align-items:center;cursor:pointer">Velg fil (CSV eller PDF)<input type="file" id="impFile" accept=".csv,.txt,text/csv,.pdf,application/pdf" hidden></label>
     <details style="margin-top:10px"><summary>Eller lim inn teksten</summary><textarea class="paste" id="impText" placeholder="Dato;Forklaring;Beløp&#10;01.12.2026;REMA 1000 SENTRUM;-345,90"></textarea><button class="btn ghost" data-act="impPaste" style="margin-top:8px">Les inn</button></details>
-    <p class="muted small" style="margin:14px 0 0">Siden kjenner igjen vanlige kolonner som dato, forklaring, beløp eller ut/inn fra norske banker. Hvis noe blir feil, kan du rette kolonnene i neste steg.</p></section>`;
+    <p class="muted small" style="margin:14px 0 0">Siden kjenner igjen vanlige kolonner som dato, forklaring, beløp eller ut/inn fra norske banker. Hvis noe blir feil, kan du rette kolonnene i neste steg. PDF må være en faktura med tekst (ikke skannet), og første gang lastes en PDF-leser fra nettet.</p></section>`;
   const hdr = I_.header ? I_.rows[0] : I_.rows[0].map((_,i) => 'Kolonne ' + (i + 1));
   const opt = (k, label, allowNone) => `<div class="fld"><label for="map_${k}">${label}</label><select id="map_${k}" data-map="${k}">${allowNone ? `<option value="-1" ${I_.map[k] < 0 ? 'selected' : ''}>Ingen</option>` : ''}${hdr.map((c,i) => `<option value="${i}" ${I_.map[k] === i ? 'selected' : ''}>${esc(c || 'Kolonne ' + (i + 1))}</option>`).join('')}</select></div>`;
   const on = I_.txs.filter(t => t.on), sum = on.reduce((s,t) => s + t.amount, 0), dups = I_.txs.filter(t => t.dup).length;
@@ -104,13 +141,13 @@ function vImport() {
     <div class="form mapgrid" style="background:var(--fill);margin-bottom:10px">${opt('date','Dato')}${opt('desc','Beskrivelse')}${opt('amount','Beløp', true)}${I_.map.amount < 0 ? opt('out','Ut fra konto', true) : ''}
       ${I_.map.amount >= 0 ? `<div class="fld"><label for="impNeg">Utgifter er</label><select id="impNeg"><option value="1" ${I_.negExp ? 'selected' : ''}>Negative tall</option><option value="0" ${!I_.negExp ? 'selected' : ''}>Positive tall</option></select></div>` : ''}
       <div class="fld"><label for="impHeader">Første rad er overskrift</label><input type="checkbox" id="impHeader" ${I_.header ? 'checked' : ''} style="flex:none;width:22px;height:22px;accent-color:var(--blue)"></div></div>
-    <div class="small muted" style="margin:6px 0 4px">Hvem sin konto er dette?</div>
+    <div class="small muted" style="margin:6px 0 4px">Hvem betaler? Gjelder alle radene. Du kan endre hver rad under.</div>
     <div class="${payerOpts().length > 4 ? 'chips' : 'seg'}" role="group" aria-label="Konto">${payerOpts().map(([o,l]) => `<button data-impown="${o}" aria-pressed="${I_.owner === o}">${esc(l)}</button>`).join('')}</div>
     <p class="muted small" style="margin:0">${I_.skipped ? `${I_.skipped} ${I_.skipped === 1 ? 'innbetaling' : 'innbetalinger'} er hoppet over. ` : ''}${I_.bad ? `${I_.bad} ${I_.bad === 1 ? 'rad' : 'rader'} kunne ikke leses. ` : ''}${dups ? `${dups} ser ut til å være importert før og er ikke valgt.` : ''}</p></section>`;
-  h += `<section class="card" style="padding:0;overflow:hidden"><div style="padding:18px 18px 8px"><h2 style="margin:0">3. Gå gjennom <small class="num">${on.length} valgt · ${kr(sum)}</small></h2><p class="muted small" style="margin:6px 0 0">Kategoriene er forslag. Siden husker rettelsene dine til neste import.</p></div>
+  h += `<section class="card" style="padding:0;overflow:hidden"><div style="padding:18px 18px 8px"><h2 style="margin:0">3. Gå gjennom <small class="num">${on.length} valgt · ${kr(sum)}</small></h2><p class="muted small" style="margin:6px 0 0">Kategoriene er forslag. Siden husker rettelsene dine til neste import. ${I_.txs.some(t => t.card) ? 'Betaling av kortregningen er ikke valgt, så den ikke telles to ganger når kortkjøpene importeres for seg.' : ''}</p></div>
     ${I_.txs.length ? I_.txs.slice(0, 300).map((t,i) => `<div class="improw ${t.dup ? 'dup' : ''}"><input type="checkbox" data-impchk="${i}" ${t.on ? 'checked' : ''} aria-label="Ta med ${esc(t.name)}">
-      <span style="display:grid"><b style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)}</b><small class="muted">${dateLabel(t.date)} ${t.date.slice(0,4)}${t.dup ? ' · finnes allerede' : ''}</small></span><b class="num">${kr(t.amount)}</b>
-      <select data-impcat="${i}" aria-label="Kategori">${CATS.map(c => `<option ${t.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>`).join('') : '<div class="empty">Fant ingen utgifter. Sjekk kolonnene over.</div>'}
+      <span style="display:grid"><b style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)}</b><small class="muted">${dateLabel(t.date)} ${t.date.slice(0,4)}${t.dup ? ' · finnes allerede' : ''}${t.card ? ' · kortbetaling' : ''}</small></span><b class="num">${kr(t.amount)}</b>
+      <span class="impsel"><select data-impcat="${i}" aria-label="Kategori">${CATS.map(c => `<option ${t.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select><select data-impwho="${i}" aria-label="Betales fra">${payerOpts().map(([o,l]) => `<option value="${esc(o)}" ${t.who === o ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></span></div>`).join('') : '<div class="empty">Fant ingen utgifter. Sjekk kolonnene over.</div>'}
     ${I_.txs.length > 300 ? `<p class="muted small" style="padding:10px 16px">Viser de 300 nyeste av ${I_.txs.length}. Alle valgte blir importert.</p>` : ''}</section>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><button class="btn pri" data-act="impDo" ${on.length ? '' : 'disabled'}>Importer ${on.length} kjøp</button><button class="btn" data-act="impReset">Start på nytt</button></div>`;
   return h;
